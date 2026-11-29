@@ -1071,6 +1071,7 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
                 </div>
               </div>
               <div className="flex items-center gap-1">
+                <SwitchProfileButton size="sm" />
                 <Link
                   to={footerSettingsTo}
                   onClick={() => setMobileMenuOpen(false)}

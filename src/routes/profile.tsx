@@ -18,6 +18,7 @@ import {
   CheckCircle2,
   BookOpen,
   Shield,
+  AlertCircle,
 } from "lucide-react";
 import { Button } from "@/design-system";
 import { getCommunityProfile, saveCommunityProfile } from "@/functions/communityProfile";
@@ -26,6 +27,7 @@ import { checkOnboardingStatus } from "@/functions/checkOnboardingStatus";
 import { getMyAssociationStatus } from "@/functions/association";
 import { openBusinessAssociationModal } from "@/lib/association-modal-store";
 import { SwitchProfileButton } from "@/components/profile/SwitchProfileButton";
+import { LegalAcknowledgementModal } from "@/components/LegalAcknowledgementModal";
 import { formatTimeAgo } from "@/lib/utils";
 import { createPrivateMeta } from "@/lib/seo";
 import { isSigningOutActive } from "@/lib/logout";
@@ -50,6 +52,8 @@ function SimpleCommunityMemberProfilePage() {
   const [bio, setBio] = useState("");
   const [linkedinUrl, setLinkedinUrl] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [isAckAccepted, setIsAckAccepted] = useState(false);
+  const [isLegalModalOpen, setIsLegalModalOpen] = useState(false);
 
   // 1. Fetch community profile
   const { data: dbProfile, isLoading: loadingProfile } = useQuery({
@@ -113,6 +117,36 @@ function SimpleCommunityMemberProfilePage() {
     }
   }, [onboardingData, navigate]);
 
+  // Check and enforce legal framework acknowledgement
+  useEffect(() => {
+    let ackStatus = false;
+    try {
+      const localAck = localStorage.getItem("relay.legal_ack_accepted.v1");
+      if (localAck) ackStatus = true;
+    } catch (_) {}
+
+    if (
+      onboardingData &&
+      (onboardingData.legalAckAccepted ||
+        onboardingData.hasBusiness ||
+        (onboardingData.business && onboardingData.business.status !== "unregistered"))
+    ) {
+      ackStatus = true;
+      try {
+        localStorage.setItem(
+          "relay.legal_ack_accepted.v1",
+          JSON.stringify({ acceptedAt: new Date().toISOString(), version: "1.0.0" }),
+        );
+      } catch (_) {}
+    }
+
+    setIsAckAccepted(ackStatus);
+
+    if (!ackStatus && isLoaded && isSignedIn) {
+      setIsLegalModalOpen(true);
+    }
+  }, [onboardingData, isLoaded, isSignedIn]);
+
   // Sync state with fetched database profile
   useEffect(() => {
     if (dbProfile) {
@@ -130,6 +164,13 @@ function SimpleCommunityMemberProfilePage() {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!isAckAccepted) {
+      toast.error("Please review and accept the legal framework before saving your profile.");
+      setIsLegalModalOpen(true);
+      return;
+    }
+
     const trimmedName = displayName.trim();
     if (!trimmedName || trimmedName.length < 2) {
       toast.error("Please enter a valid display name (at least 2 characters).");
@@ -227,6 +268,38 @@ function SimpleCommunityMemberProfilePage() {
             Active Member
           </div>
         </div>
+
+        {/* Warning Banner if Legal Terms / Framework Not Accepted */}
+        {!isAckAccepted && (
+          <div
+            role="alert"
+            className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-in fade-in duration-200"
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+              </div>
+              <div className="space-y-0.5">
+                <h4 className="text-xs sm:text-sm font-bold text-amber-950">
+                  Terms of Service &amp; Legal Framework Not Accepted
+                </h4>
+                <p className="text-xs text-amber-800 leading-relaxed">
+                  You must review and agree to the Relay Legal Framework before you can edit or save your profile. All profile fields are currently locked.
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="monochrome"
+              size="sm"
+              onClick={() => setIsLegalModalOpen(true)}
+              className="shrink-0 w-full sm:w-auto font-semibold px-4 cursor-pointer gap-1.5"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Review &amp; Accept Terms</span>
+            </Button>
+          </div>
+        )}
 
         {/* 1. HERO IDENTITY CARD (Fully responsive on mobile & desktop) */}
         <div className="bg-white rounded-xl sm:rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-7">
@@ -467,7 +540,8 @@ function SimpleCommunityMemberProfilePage() {
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                       placeholder="e.g. Sarah Koenig"
-                      className="w-full h-10 sm:h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-950 focus:ring-1 focus:ring-slate-950 transition-all shadow-2xs"
+                      disabled={!isAckAccepted || isSaving}
+                      className="w-full h-10 sm:h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-950 focus:ring-1 focus:ring-slate-950 transition-all shadow-2xs disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed"
                       required
                     />
                   </div>
@@ -488,7 +562,8 @@ function SimpleCommunityMemberProfilePage() {
                           setHandle(`@${e.target.value.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "")}`)
                         }
                         placeholder="sarah_ops"
-                        className="w-full h-10 sm:h-9 pl-7 pr-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-950 focus:ring-1 focus:ring-slate-950 transition-all shadow-2xs"
+                        disabled={!isAckAccepted || isSaving}
+                        className="w-full h-10 sm:h-9 pl-7 pr-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-950 focus:ring-1 focus:ring-slate-950 transition-all shadow-2xs disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed"
                         required
                       />
                     </div>
@@ -507,7 +582,8 @@ function SimpleCommunityMemberProfilePage() {
                       value={profTitle}
                       onChange={(e) => setProfTitle(e.target.value)}
                       placeholder="e.g. Founder, Operations Lead, Product Advisor"
-                      className="w-full h-10 sm:h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-950 focus:ring-1 focus:ring-slate-950 transition-all shadow-2xs"
+                      disabled={!isAckAccepted || isSaving}
+                      className="w-full h-10 sm:h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-950 focus:ring-1 focus:ring-slate-950 transition-all shadow-2xs disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed"
                     />
                   </div>
 
@@ -523,7 +599,8 @@ function SimpleCommunityMemberProfilePage() {
                         value={linkedinUrl}
                         onChange={(e) => setLinkedinUrl(e.target.value)}
                         placeholder="https://linkedin.com/in/username"
-                        className="w-full h-10 sm:h-9 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-950 focus:ring-1 focus:ring-slate-950 transition-all shadow-2xs"
+                        disabled={!isAckAccepted || isSaving}
+                        className="w-full h-10 sm:h-9 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-950 focus:ring-1 focus:ring-slate-950 transition-all shadow-2xs disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed"
                       />
                     </div>
                   </div>
@@ -545,7 +622,8 @@ function SimpleCommunityMemberProfilePage() {
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
                     placeholder="Brief background on your operational expertise, industry focus, and how you assist peers on the exchange..."
-                    className="w-full p-2.5 sm:p-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-950 focus:ring-1 focus:ring-slate-950 transition-all shadow-2xs resize-none"
+                    disabled={!isAckAccepted || isSaving}
+                    className="w-full p-2.5 sm:p-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-950 focus:ring-1 focus:ring-slate-950 transition-all shadow-2xs resize-none disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed"
                   />
                 </div>
 
@@ -558,7 +636,7 @@ function SimpleCommunityMemberProfilePage() {
                     type="submit"
                     variant="monochrome"
                     size="sm"
-                    disabled={isSaving || !displayName.trim()}
+                    disabled={isSaving || !displayName.trim() || !isAckAccepted}
                     className="w-full sm:w-auto px-5 py-2 gap-1.5 cursor-pointer shadow-xs disabled:opacity-50 h-10 sm:h-9 font-semibold text-xs justify-center"
                   >
                     {isSaving ? (
@@ -676,6 +754,16 @@ function SimpleCommunityMemberProfilePage() {
           </div>
         </div>
       </main>
+
+      {/* Legal Acknowledgement Modal */}
+      <LegalAcknowledgementModal
+        open={isLegalModalOpen}
+        onOpenChange={setIsLegalModalOpen}
+        onAgree={() => {
+          setIsAckAccepted(true);
+          toast.success("Legal framework accepted. You may now complete your profile.");
+        }}
+      />
     </div>
   );
 }
