@@ -240,7 +240,8 @@ function AppLayout() {
     location.pathname.startsWith("/signup") ||
     location.pathname.startsWith("/login") ||
     location.pathname.startsWith("/sign-up") ||
-    location.pathname.startsWith("/sign-in");
+    location.pathname.startsWith("/sign-in") ||
+    location.pathname.startsWith("/auth");
 
   const showSidebar = Boolean(
     isSignedIn &&
@@ -283,8 +284,8 @@ function AppLayout() {
     );
   }
 
-  // Full-screen focused onboarding route (no navbar, no switch button, no docks)
-  if (location.pathname === "/get-started") {
+  // Full-screen focused onboarding route or auth callback (no navbar, no switch button, no docks)
+  if (location.pathname === "/get-started" || location.pathname.startsWith("/auth")) {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex flex-col selection:bg-slate-900 selection:text-white">
         <main className="flex-1 flex flex-col w-full">
@@ -374,8 +375,8 @@ function RootComponent() {
       publishableKey={publishableKey}
       signInUrl="/login"
       signUpUrl="/signup"
-      signInFallbackRedirectUrl="/opportunities"
-      signUpFallbackRedirectUrl="/opportunities"
+      signInFallbackRedirectUrl="/auth/callback"
+      signUpFallbackRedirectUrl="/auth/callback"
       appearance={{
         elements: {
           footer: "hidden",

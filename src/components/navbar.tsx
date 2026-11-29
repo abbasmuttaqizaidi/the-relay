@@ -247,7 +247,8 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
     currentPath.startsWith("/signup") ||
     currentPath.startsWith("/login") ||
     currentPath.startsWith("/sign-up") ||
-    currentPath.startsWith("/sign-in");
+    currentPath.startsWith("/sign-in") ||
+    currentPath.startsWith("/auth");
 
   const showSidebar = Boolean(
     isSignedIn &&

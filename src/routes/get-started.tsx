@@ -54,6 +54,7 @@ function GetStartedPage() {
   const navigate = useNavigate();
   const [selectedRole, setSelectedRole] = useState<"business" | "community_member" | null>(null);
   const [loading, setLoading] = useState(false);
+  const [isVerifyingRole, setIsVerifyingRole] = useState(true);
 
   // Client-side verification guard
   useEffect(() => {
@@ -67,10 +68,18 @@ function GetStartedPage() {
               navigate({ to: "/onboarding", replace: true });
             } else if (status.userType === "community_member") {
               navigate({ to: "/insights", replace: true });
+            } else {
+              setIsVerifyingRole(false);
             }
+          } else {
+            setIsVerifyingRole(false);
           }
         })
-        .catch(() => {});
+        .catch(() => {
+          setIsVerifyingRole(false);
+        });
+    } else if (isLoaded && !isSignedIn) {
+      setIsVerifyingRole(false);
     }
   }, [isLoaded, isSignedIn, navigate]);
 
@@ -112,10 +121,22 @@ function GetStartedPage() {
     }
   };
 
-  if (!isLoaded || !isSignedIn) {
+  if (!isLoaded || !isSignedIn || isVerifyingRole) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-6">
-        <Loader2 className="w-6 h-6 animate-spin text-slate-800" />
+      <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-6 font-sans">
+        <div className="flex flex-col items-center space-y-4">
+          <img
+            src={logoUrl}
+            alt="The Relay"
+            className="h-9 w-auto object-contain mix-blend-multiply opacity-80"
+          />
+          <div className="flex items-center gap-2.5">
+            <Loader2 className="w-4 h-4 animate-spin text-orange-600" />
+            <span className="font-mono text-xs uppercase tracking-widest text-slate-600 font-semibold">
+              Verifying account profile...
+            </span>
+          </div>
+        </div>
       </div>
     );
   }

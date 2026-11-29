@@ -838,10 +838,20 @@ export function OpportunitiesPage() {
     return sortedOpps.slice(start, start + ITEMS_PER_PAGE);
   }, [sortedOpps, currentPage, isSignedIn]);
 
-  if (!isLoaded) {
+  if (
+    !isLoaded ||
+    (isSignedIn &&
+      (!onboardingData ||
+        !onboardingData.hasChosenRole ||
+        !onboardingData.hasBusiness ||
+        onboardingData.userType === "community_member"))
+  ) {
     return (
-      <div className="min-h-[70vh] bg-white flex flex-col items-center justify-center gap-3">
-        <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
+      <div className="min-h-[70vh] bg-white flex flex-col items-center justify-center gap-3 font-sans">
+        <Loader2 className="w-7 h-7 animate-spin text-slate-800" />
+        <span className="font-mono text-xs uppercase tracking-widest text-slate-500 font-semibold">
+          Verifying dealroom credentials...
+        </span>
       </div>
     );
   }

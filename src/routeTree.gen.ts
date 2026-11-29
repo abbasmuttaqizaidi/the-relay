@@ -55,6 +55,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TrustAndSafetyRouteImport } from './routes/trust-and-safety'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as WhatToDoWithUnqualifiedLeadsRouteImport } from './routes/what-to-do-with-unqualified-leads'
+import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as ConnectionsIndexRouteImport } from './routes/connections.index'
 import { Route as ConnectionsIdRouteImport } from './routes/connections.$id'
 import { Route as InsightsIndexRouteImport } from './routes/insights.index'
@@ -309,6 +310,11 @@ const WhatToDoWithUnqualifiedLeadsRoute =
     path: '/what-to-do-with-unqualified-leads',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ConnectionsIndexRoute = ConnectionsIndexRouteImport.update({
   id: '/connections/',
   path: '/connections/',
@@ -447,6 +453,7 @@ export interface FileRoutesByFullPath {
   '/trust-and-safety': typeof TrustAndSafetyRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/what-to-do-with-unqualified-leads': typeof WhatToDoWithUnqualifiedLeadsRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/connections/$id': typeof ConnectionsIdRoute
   '/insights/$id': typeof InsightsIdRoute
   '/insights/ask': typeof InsightsAskRoute
@@ -511,6 +518,7 @@ export interface FileRoutesByTo {
   '/trust-and-safety': typeof TrustAndSafetyRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/what-to-do-with-unqualified-leads': typeof WhatToDoWithUnqualifiedLeadsRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/connections/$id': typeof ConnectionsIdRoute
   '/insights/$id': typeof InsightsIdRoute
   '/insights/ask': typeof InsightsAskRoute
@@ -578,6 +586,7 @@ export interface FileRoutesById {
   '/trust-and-safety': typeof TrustAndSafetyRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/what-to-do-with-unqualified-leads': typeof WhatToDoWithUnqualifiedLeadsRoute
+  '/auth/callback': typeof AuthCallbackRoute
   '/connections/$id': typeof ConnectionsIdRoute
   '/insights/$id': typeof InsightsIdRoute
   '/insights/ask': typeof InsightsAskRoute
@@ -646,6 +655,7 @@ export interface FileRouteTypes {
     | '/trust-and-safety'
     | '/unsubscribe'
     | '/what-to-do-with-unqualified-leads'
+    | '/auth/callback'
     | '/connections/$id'
     | '/insights/$id'
     | '/insights/ask'
@@ -710,6 +720,7 @@ export interface FileRouteTypes {
     | '/trust-and-safety'
     | '/unsubscribe'
     | '/what-to-do-with-unqualified-leads'
+    | '/auth/callback'
     | '/connections/$id'
     | '/insights/$id'
     | '/insights/ask'
@@ -776,6 +787,7 @@ export interface FileRouteTypes {
     | '/trust-and-safety'
     | '/unsubscribe'
     | '/what-to-do-with-unqualified-leads'
+    | '/auth/callback'
     | '/connections/$id'
     | '/insights/$id'
     | '/insights/ask'
@@ -843,6 +855,7 @@ export interface RootRouteChildren {
   TrustAndSafetyRoute: typeof TrustAndSafetyRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
   WhatToDoWithUnqualifiedLeadsRoute: typeof WhatToDoWithUnqualifiedLeadsRoute
+  AuthCallbackRoute: typeof AuthCallbackRoute
   ConnectionsIdRoute: typeof ConnectionsIdRoute
   LoginSplatRoute: typeof LoginSplatRoute
   LoginSsoCallbackRoute: typeof LoginSsoCallbackRoute
@@ -1179,6 +1192,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WhatToDoWithUnqualifiedLeadsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/connections/': {
       id: '/connections/'
       path: '/connections'
@@ -1400,6 +1420,7 @@ const rootRouteChildren: RootRouteChildren = {
   TrustAndSafetyRoute: TrustAndSafetyRoute,
   UnsubscribeRoute: UnsubscribeRoute,
   WhatToDoWithUnqualifiedLeadsRoute: WhatToDoWithUnqualifiedLeadsRoute,
+  AuthCallbackRoute: AuthCallbackRoute,
   ConnectionsIdRoute: ConnectionsIdRoute,
   LoginSplatRoute: LoginSplatRoute,
   LoginSsoCallbackRoute: LoginSsoCallbackRoute,

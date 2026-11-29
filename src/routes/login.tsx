@@ -106,25 +106,7 @@ export function SignInPage() {
         const [path, hash] = explicitRedirect.split("#");
         navigate({ to: path as any, hash: hash ? `#${hash}` : undefined });
       } else {
-        checkOnboardingStatus()
-          .then((res) => {
-            if (!res?.hasChosenRole) {
-              navigate({ to: "/get-started" });
-            } else if (!res?.onboardingCompleted) {
-              if (res?.userType === "business" && !res?.hasBusiness) {
-                navigate({ to: "/onboarding" });
-              } else {
-                navigate({ to: "/insights" });
-              }
-            } else if (res?.business) {
-              navigate({ to: "/opportunities" });
-            } else {
-              navigate({ to: "/insights" });
-            }
-          })
-          .catch(() => {
-            navigate({ to: "/insights" });
-          });
+        navigate({ to: "/auth/callback", replace: true });
       }
     }
   }, [isLoaded, isSignedIn, navigate, explicitRedirect]);
@@ -255,8 +237,8 @@ export function SignInPage() {
               path="/login"
               signUpUrl="/signup"
               forceRedirectUrl={explicitRedirect}
-              fallbackRedirectUrl={explicitRedirect || "/get-started"}
-              signUpFallbackRedirectUrl={explicitRedirect || "/get-started"}
+              fallbackRedirectUrl={explicitRedirect || "/auth/callback"}
+              signUpFallbackRedirectUrl={explicitRedirect || "/auth/callback"}
               appearance={clerkAppearance}
             />
           </div>

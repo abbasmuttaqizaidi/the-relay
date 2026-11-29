@@ -93,13 +93,13 @@ export function SignUpPage() {
     if (signupType === "community" || signupType === "contributor") {
       return "/insights";
     }
-    return "/get-started";
+    return "/auth/callback";
   }, [search]);
 
   const { targetPath, targetHash } = useMemo(() => {
     const [path, hash] = redirectTarget.split("#");
     return {
-      targetPath: path || "/get-started",
+      targetPath: path || "/auth/callback",
       targetHash: hash ? `#${hash}` : undefined,
     };
   }, [redirectTarget]);
@@ -109,7 +109,8 @@ export function SignUpPage() {
       typeof window !== "undefined" &&
       redirectTarget &&
       redirectTarget !== "/get-started" &&
-      redirectTarget !== "/opportunities"
+      redirectTarget !== "/opportunities" &&
+      redirectTarget !== "/auth/callback"
     ) {
       try {
         sessionStorage.setItem("relay_auth_return_url", redirectTarget);
@@ -122,29 +123,12 @@ export function SignUpPage() {
       if (
         redirectTarget &&
         redirectTarget !== "/get-started" &&
-        redirectTarget !== "/opportunities"
+        redirectTarget !== "/opportunities" &&
+        redirectTarget !== "/auth/callback"
       ) {
         navigate({ to: targetPath as any, hash: targetHash as any });
       } else {
-        checkOnboardingStatus()
-          .then((res) => {
-            if (!res?.hasChosenRole) {
-              navigate({ to: "/get-started" });
-            } else if (!res?.onboardingCompleted) {
-              if (res?.userType === "business" && !res?.hasBusiness) {
-                navigate({ to: "/onboarding" });
-              } else {
-                navigate({ to: "/insights" });
-              }
-            } else if (res?.business) {
-              navigate({ to: "/opportunities" });
-            } else {
-              navigate({ to: "/insights" });
-            }
-          })
-          .catch(() => {
-            navigate({ to: "/get-started" });
-          });
+        navigate({ to: "/auth/callback", replace: true });
       }
     }
   }, [isLoaded, isSignedIn, navigate, redirectTarget, targetPath, targetHash]);
