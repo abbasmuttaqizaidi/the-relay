@@ -1,15 +1,15 @@
 import { describe, it, expect } from "vitest";
 import { resolveAuthTarget } from "../src/lib/auth-resolver";
 
-describe("Centralized Auth Destination Resolver (resolveAuthTarget)", () => {
-  it("routes unauthenticated users to /login", () => {
+describe("Strict Standard Sign-Up Resolver (resolveAuthTarget)", () => {
+  it("routes unauthenticated visitors to /login", () => {
     const target = resolveAuthTarget({
       status: { isAuthenticated: false },
     });
     expect(target).toBe("/login");
   });
 
-  it("routes users who have not yet chosen a role (Case A: midway signup) strictly to /get-started", () => {
+  it("strictly routes ANY new user without chosen role to /get-started", () => {
     const target = resolveAuthTarget({
       status: {
         isAuthenticated: true,
@@ -17,6 +17,19 @@ describe("Centralized Auth Destination Resolver (resolveAuthTarget)", () => {
         onboardingCompleted: false,
         hasBusiness: false,
       },
+    });
+    expect(target).toBe("/get-started");
+  });
+
+  it("strictly enforces /get-started even if returnUrl was provided (no bypass allowed)", () => {
+    const target = resolveAuthTarget({
+      status: {
+        isAuthenticated: true,
+        hasChosenRole: false,
+        onboardingCompleted: false,
+        hasBusiness: false,
+      },
+      returnUrl: "/insights/knowledge/some-slug#comment-123",
     });
     expect(target).toBe("/get-started");
   });
@@ -34,7 +47,7 @@ describe("Centralized Auth Destination Resolver (resolveAuthTarget)", () => {
     expect(target).toBe("/onboarding");
   });
 
-  it("routes fully onboarded verified business operators (Case B) directly to /opportunities", () => {
+  it("routes fully onboarded verified business operators directly to /opportunities", () => {
     const target = resolveAuthTarget({
       status: {
         isAuthenticated: true,
@@ -61,7 +74,7 @@ describe("Centralized Auth Destination Resolver (resolveAuthTarget)", () => {
     expect(target).toBe("/insights");
   });
 
-  it("prioritizes explicit return URL (e.g. discussion reply deep link)", () => {
+  it("restores explicit return URL for already onboarded users", () => {
     const target = resolveAuthTarget({
       status: {
         isAuthenticated: true,
@@ -74,7 +87,7 @@ describe("Centralized Auth Destination Resolver (resolveAuthTarget)", () => {
     expect(target).toBe("/insights/knowledge/cloud-cost#comment-99");
   });
 
-  it("ignores self-referential or invalid return URLs (/login, /signup, /auth/callback)", () => {
+  it("ignores self-referential or auth URLs (/login, /signup, /auth/callback)", () => {
     const target = resolveAuthTarget({
       status: {
         isAuthenticated: true,
@@ -85,18 +98,5 @@ describe("Centralized Auth Destination Resolver (resolveAuthTarget)", () => {
       returnUrl: "/auth/callback",
     });
     expect(target).toBe("/opportunities");
-  });
-
-  it("routes pending discussion comment contributors with pendingContributor flag to /profile", () => {
-    const target = resolveAuthTarget({
-      status: {
-        isAuthenticated: true,
-        hasChosenRole: true,
-        onboardingCompleted: false,
-        userType: "community_member",
-      },
-      pendingContributor: true,
-    });
-    expect(target).toBe("/profile");
   });
 });

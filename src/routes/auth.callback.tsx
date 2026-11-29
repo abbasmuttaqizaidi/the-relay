@@ -38,25 +38,17 @@ function AuthCallbackPage() {
         if (isCancelled) return;
 
         let returnUrl: string | null = null;
-        let pendingContributor = false;
 
         try {
           returnUrl = sessionStorage.getItem("relay_auth_return_url");
           if (returnUrl) {
             sessionStorage.removeItem("relay_auth_return_url");
           }
-          pendingContributor = Boolean(
-            sessionStorage.getItem("relay_pending_contributor_onboarding")
-          );
-          if (pendingContributor) {
-            sessionStorage.removeItem("relay_pending_contributor_onboarding");
-          }
         } catch (_) {}
 
         const target = resolveAuthTarget({
           status,
           returnUrl,
-          pendingContributor,
         });
 
         const [path, hash] = target.split("#");

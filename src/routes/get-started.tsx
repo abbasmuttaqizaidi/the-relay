@@ -83,17 +83,6 @@ function GetStartedPage() {
     }
   }, [isLoaded, isSignedIn, navigate]);
 
-  // Handle insights comment author signup auto-selection if indicated
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const pendingContributor = sessionStorage.getItem("relay_pending_contributor_onboarding");
-      if (pendingContributor) {
-        sessionStorage.removeItem("relay_pending_contributor_onboarding");
-        handleSelectRole("community_member");
-      }
-    }
-  }, []);
-
   const handleSelectRole = async (role: "business" | "community_member") => {
     if (loading) return;
     setSelectedRole(role);

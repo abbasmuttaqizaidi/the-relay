@@ -1,8 +1,9 @@
 /**
  * Centralized Auth Destination Resolver
  * 
- * Provides a single authority for post-authentication routing decisions across
- * ClerkProvider, SignIn, SignUp, OAuth callbacks, and route-level guards.
+ * Enforces a strict single standard sign-up flow:
+ * Every new user who registers must strictly land on /get-started first.
+ * Alternate bypasses (type=community, auto-selection, deep-link bypasses) are removed.
  */
 
 export interface ResolveAuthTargetOptions {
@@ -15,41 +16,25 @@ export interface ResolveAuthTargetOptions {
     userType?: string;
   } | null;
   returnUrl?: string | null;
-  pendingContributor?: boolean;
 }
 
 export function resolveAuthTarget({
   status,
   returnUrl,
-  pendingContributor,
 }: ResolveAuthTargetOptions): string {
-  // 1. If explicit return URL is present (e.g. from article discussion return), prioritize it
-  if (
-    returnUrl &&
-    returnUrl !== "/" &&
-    returnUrl !== "/login" &&
-    returnUrl !== "/signup" &&
-    !returnUrl.startsWith("/auth")
-  ) {
-    return returnUrl;
-  }
-
-  // 2. If user initiated contributor signup via discussion reply
-  if (pendingContributor) {
-    return "/profile";
-  }
-
-  // 3. Not authenticated
+  // 1. Not authenticated -> strictly login
   if (!status?.isAuthenticated) {
     return "/login";
   }
 
-  // 4. Role has not been chosen yet (initial registration)
+  // 2. Strict Standard Sign-Up Rule:
+  // If the user has not chosen their operating role yet, they MUST strictly be routed to /get-started.
+  // No returnUrl or alternate type can bypass this step.
   if (!status.hasChosenRole) {
     return "/get-started";
   }
 
-  // 5. Role chosen, but onboarding not completed
+  // 3. User chose a role, but onboarding is incomplete
   if (!status.onboardingCompleted) {
     if (status.userType === "business" && !status.hasBusiness) {
       return "/onboarding";
@@ -57,11 +42,23 @@ export function resolveAuthTarget({
     return "/insights";
   }
 
-  // 6. Fully onboarded verified business
+  // 4. Onboarded user with valid explicit return URL (e.g. returning to discussion)
+  if (
+    returnUrl &&
+    returnUrl !== "/" &&
+    returnUrl !== "/login" &&
+    returnUrl !== "/signup" &&
+    !returnUrl.startsWith("/auth") &&
+    returnUrl !== "/get-started"
+  ) {
+    return returnUrl;
+  }
+
+  // 5. Fully onboarded verified business
   if (status.hasBusiness || status.business) {
     return "/opportunities";
   }
 
-  // 7. Community contributor
+  // 6. Fully onboarded community contributor
   return "/insights";
 }

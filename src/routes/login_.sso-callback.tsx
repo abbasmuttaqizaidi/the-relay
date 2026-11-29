@@ -17,21 +17,6 @@ export const Route = createFileRoute("/login_/sso-callback")({
 
 function LoginSSOCallbackPage() {
   const target = useMemo(() => {
-    if (typeof window === "undefined") return "/auth/callback";
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const fromSearch =
-        params.get("sign_in_force_redirect_url") ||
-        params.get("sign_up_force_redirect_url") ||
-        params.get("redirect_url");
-      if (fromSearch && fromSearch !== "/login" && fromSearch !== "/signup" && !fromSearch.startsWith("/auth")) return fromSearch;
-
-      const fromStorage = sessionStorage.getItem("relay_auth_return_url");
-      if (fromStorage && fromStorage !== "/login" && fromStorage !== "/signup" && !fromStorage.startsWith("/auth")) return fromStorage;
-
-      const pendingContributor = sessionStorage.getItem("relay_pending_contributor_onboarding");
-      if (pendingContributor) return "/profile";
-    } catch {}
     return "/auth/callback";
   }, []);
 

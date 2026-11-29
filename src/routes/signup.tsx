@@ -86,23 +86,11 @@ export function SignUpPage() {
 
   const redirectTarget = useMemo(() => {
     const target = (search as any)?.redirect;
-    if (typeof target === "string" && target.startsWith("/")) {
+    if (typeof target === "string" && target.startsWith("/") && target !== "/signup" && target !== "/login") {
       return target;
-    }
-    const signupType = (search as any)?.type;
-    if (signupType === "community" || signupType === "contributor") {
-      return "/insights";
     }
     return "/auth/callback";
   }, [search]);
-
-  const { targetPath, targetHash } = useMemo(() => {
-    const [path, hash] = redirectTarget.split("#");
-    return {
-      targetPath: path || "/auth/callback",
-      targetHash: hash ? `#${hash}` : undefined,
-    };
-  }, [redirectTarget]);
 
   useEffect(() => {
     if (
@@ -120,18 +108,9 @@ export function SignUpPage() {
 
   useEffect(() => {
     if (isLoaded && isSignedIn) {
-      if (
-        redirectTarget &&
-        redirectTarget !== "/get-started" &&
-        redirectTarget !== "/opportunities" &&
-        redirectTarget !== "/auth/callback"
-      ) {
-        navigate({ to: targetPath as any, hash: targetHash as any });
-      } else {
-        navigate({ to: "/auth/callback", replace: true });
-      }
+      navigate({ to: "/auth/callback", replace: true });
     }
-  }, [isLoaded, isSignedIn, navigate, redirectTarget, targetPath, targetHash]);
+  }, [isLoaded, isSignedIn, navigate]);
 
   // Appearance overrides strictly following sign_up.MD & Monochrome Executive design tokens
   const clerkAppearance = {
