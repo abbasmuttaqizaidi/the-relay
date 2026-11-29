@@ -27,7 +27,8 @@ export async function getAuthenticatedUser(): Promise<User> {
       const client = clerkClient();
       const clerkUser = await client.users.getUser(userId);
       const email =
-        clerkUser.emailAddresses.find((e: any) => e.id === clerkUser.primaryEmailAddressId)?.emailAddress ||
+        clerkUser.emailAddresses.find((e: any) => e.id === clerkUser.primaryEmailAddressId)
+          ?.emailAddress ||
         clerkUser.emailAddresses[0]?.emailAddress ||
         "";
       if (email) {
@@ -93,7 +94,30 @@ export async function resolveOrCreateUserDuringOnboarding(): Promise<User> {
   let dbUser: User | null = await UserService.getUserByClerkId(userId);
   if (!dbUser) {
     console.log(`[Clerk Auth Sync] Registering new Clerk user during onboarding: ${userId}`);
-    dbUser = await UserService.createUser({ clerk_user_id: userId, email });
+
+    // Check if user already exists by email (e.g. from invite or prior registration)
+    const userByEmail = await prisma.user.findFirst({
+      where: { email: { equals: email, mode: "insensitive" } },
+    });
+
+    if (userByEmail) {
+      await prisma.user.update({
+        where: { id: userByEmail.id },
+        data: { clerk_user_id: userId },
+      });
+      dbUser = {
+        id: userByEmail.id,
+        clerk_user_id: userId,
+        email: userByEmail.email,
+        created_at: userByEmail.created_at.toISOString(),
+      };
+      const { serverCache } = await import("./server-cache");
+      serverCache.set(`user:clerk:${userId}`, dbUser, 300);
+    } else {
+      dbUser = await UserService.createUser({ clerk_user_id: userId, email });
+      const { serverCache } = await import("./server-cache");
+      serverCache.set(`user:clerk:${userId}`, dbUser, 300);
+    }
 
     // Trigger welcome email via Resend if not already sent
     if (!clerkUser.privateMetadata?.welcome_email_sent) {

@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, redirect, useSearch } from "@tanstack/react-router";
 import { SignIn, useAuth } from "@clerk/tanstack-react-start";
 import { useEffect, useMemo } from "react";
 import { Loader2 } from "lucide-react";
@@ -10,7 +10,7 @@ export const Route = createFileRoute("/login")({
   beforeLoad: async ({ search }) => {
     // If Clerk OAuth params are present, allow page mount so Clerk SDK can process ticket
     const hasClerkParam = Object.keys(search || {}).some(
-      (k) => k.startsWith("__clerk") || k === "status" || k === "created_session_id"
+      (k) => k.startsWith("__clerk") || k === "status" || k === "created_session_id",
     );
     if (hasClerkParam) {
       return;
@@ -54,10 +54,10 @@ export const Route = createFileRoute("/login")({
   component: SignInPage,
 });
 
-function SignInPage() {
+export function SignInPage() {
   const { isSignedIn, isLoaded } = useAuth();
   const navigate = useNavigate();
-  const search = Route.useSearch();
+  const search = useSearch({ strict: false });
 
   const isReturningFromOAuth = useMemo(() => {
     const searchKeys = Object.keys(search || {});
@@ -66,7 +66,7 @@ function SignInPage() {
         k.startsWith("__clerk") ||
         k === "status" ||
         k === "created_session_id" ||
-        k === "redirect_url"
+        k === "redirect_url",
     );
     if (hasSearchClerkParam) return true;
 
@@ -149,11 +149,13 @@ function SignInPage() {
       rootBox: "w-full flex justify-center items-center my-0",
       card: "w-full max-w-[420px] mx-auto my-0 shadow-xl shadow-slate-900/5 border border-slate-200/80 bg-white p-5 sm:p-8 rounded-2xl flex flex-col items-center justify-center text-center",
       header: "w-full text-center flex flex-col items-center",
-      headerTitle: "text-2xl font-display font-bold tracking-tight text-slate-900 text-center w-full",
+      headerTitle:
+        "text-2xl font-display font-bold tracking-tight text-slate-900 text-center w-full",
       headerSubtitle: "text-slate-500 font-sans mt-1.5 text-sm leading-relaxed text-center w-full",
       socialButtonsBlockButton:
         "w-full h-12 bg-white hover:bg-slate-50 active:bg-slate-100 transition-colors duration-150 rounded-xl border border-slate-200 flex items-center justify-center px-4 shadow-xs cursor-pointer gap-3 text-[13px] font-medium text-slate-700",
-      socialButtonsBlockButtonText: "text-[13px] font-medium text-slate-700 font-sans tracking-normal",
+      socialButtonsBlockButtonText:
+        "text-[13px] font-medium text-slate-700 font-sans tracking-normal",
       socialButtonsProviderIcon: "w-4 h-4 shrink-0",
       dividerRow: "my-5 w-full",
       dividerLine: "bg-slate-200",
@@ -220,7 +222,8 @@ function SignInPage() {
               The World's First Consent-Driven Opportunity Exchange.
             </h1>
             <p className="max-w-xl text-slate-600 text-base sm:text-lg leading-relaxed font-normal">
-              Monetize unserviceable leads or source verified commercial growth partners within an encrypted, bilateral dealroom.
+              Monetize unserviceable leads or source verified commercial growth partners within an
+              encrypted, bilateral dealroom.
             </p>
 
             {/* Clean Features Grid */}

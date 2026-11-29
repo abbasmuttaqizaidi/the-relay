@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import logoUrl from "../../assets/icons/white-transparent-horizontal.png";
 
 export const Route = createFileRoute("/sso-callback")({
+  validateSearch: (search: Record<string, unknown>) => search,
   head: () => ({
     meta: [
       { title: "Authenticating — The Relay" },
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/sso-callback")({
 
 function SSOCallbackPage() {
   const target = useMemo(() => {
-    if (typeof window === "undefined") return "/opportunities";
+    if (typeof window === "undefined") return "/get-started";
     try {
       const params = new URLSearchParams(window.location.search);
       const fromSearch =
@@ -31,7 +32,7 @@ function SSOCallbackPage() {
       const pendingContributor = sessionStorage.getItem("relay_pending_contributor_onboarding");
       if (pendingContributor) return "/profile";
     } catch {}
-    return "/opportunities";
+    return "/get-started";
   }, []);
 
   return (

@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, redirect, useSearch } from "@tanstack/react-router";
 import { SignUp, useAuth } from "@clerk/tanstack-react-start";
 import { useEffect, useMemo } from "react";
 import { ArrowRight, Loader2, ShieldCheck, EyeOff, Handshake } from "lucide-react";
@@ -10,7 +10,7 @@ export const Route = createFileRoute("/signup")({
   beforeLoad: async ({ search }) => {
     // If Clerk OAuth params are present, allow page mount so Clerk SDK can process ticket
     const hasClerkParam = Object.keys(search || {}).some(
-      (k) => k.startsWith("__clerk") || k === "status" || k === "created_session_id"
+      (k) => k.startsWith("__clerk") || k === "status" || k === "created_session_id",
     );
     if (hasClerkParam) {
       return;
@@ -54,10 +54,10 @@ export const Route = createFileRoute("/signup")({
   component: SignUpPage,
 });
 
-function SignUpPage() {
+export function SignUpPage() {
   const { isSignedIn, isLoaded } = useAuth();
   const navigate = useNavigate();
-  const search = Route.useSearch();
+  const search = useSearch({ strict: false });
 
   const isReturningFromOAuth = useMemo(() => {
     const searchKeys = Object.keys(search || {});
@@ -66,7 +66,7 @@ function SignUpPage() {
         k.startsWith("__clerk") ||
         k === "status" ||
         k === "created_session_id" ||
-        k === "redirect_url"
+        k === "redirect_url",
     );
     if (hasSearchClerkParam) return true;
 
@@ -105,7 +105,12 @@ function SignUpPage() {
   }, [redirectTarget]);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && redirectTarget && redirectTarget !== "/get-started" && redirectTarget !== "/opportunities") {
+    if (
+      typeof window !== "undefined" &&
+      redirectTarget &&
+      redirectTarget !== "/get-started" &&
+      redirectTarget !== "/opportunities"
+    ) {
       try {
         sessionStorage.setItem("relay_auth_return_url", redirectTarget);
       } catch {}
@@ -114,7 +119,11 @@ function SignUpPage() {
 
   useEffect(() => {
     if (isLoaded && isSignedIn) {
-      if (redirectTarget && redirectTarget !== "/get-started" && redirectTarget !== "/opportunities") {
+      if (
+        redirectTarget &&
+        redirectTarget !== "/get-started" &&
+        redirectTarget !== "/opportunities"
+      ) {
         navigate({ to: targetPath as any, hash: targetHash as any });
       } else {
         checkOnboardingStatus()
@@ -160,11 +169,13 @@ function SignUpPage() {
       rootBox: "w-full flex justify-center items-center my-0",
       card: "w-full max-w-[440px] mx-auto my-0 shadow-xl shadow-slate-900/5 border border-slate-200/80 bg-white p-5 sm:p-8 rounded-2xl flex flex-col items-center justify-center text-center",
       header: "w-full text-center flex flex-col items-center",
-      headerTitle: "text-2xl font-display font-bold tracking-tight text-slate-900 text-center w-full",
+      headerTitle:
+        "text-2xl font-display font-bold tracking-tight text-slate-900 text-center w-full",
       headerSubtitle: "text-slate-500 font-sans mt-1.5 text-sm leading-relaxed text-center w-full",
       socialButtonsBlockButton:
         "w-full h-12 bg-white hover:bg-slate-50 active:bg-slate-100 transition-colors duration-150 rounded-xl border border-slate-200 flex items-center justify-center px-4 shadow-xs cursor-pointer gap-3 text-[13px] font-medium text-slate-700",
-      socialButtonsBlockButtonText: "text-[13px] font-medium text-slate-700 font-sans tracking-normal",
+      socialButtonsBlockButtonText:
+        "text-[13px] font-medium text-slate-700 font-sans tracking-normal",
       socialButtonsProviderIcon: "w-4 h-4 shrink-0",
       dividerRow: "my-5 w-full",
       dividerLine: "bg-slate-200",
@@ -226,7 +237,9 @@ function SignUpPage() {
               Trade commercial value without cold outreach. Apply for institutional membership.
             </h1>
             <p className="max-w-xl text-slate-600 text-base leading-relaxed font-normal">
-              The Relay is an invite-only and verified network for commercial leaders. Turn unserviceable pipeline into revenue share and discover qualified distribution partners within an encrypted, bilateral dealroom.
+              The Relay is an invite-only and verified network for commercial leaders. Turn
+              unserviceable pipeline into revenue share and discover qualified distribution partners
+              within an encrypted, bilateral dealroom.
             </p>
 
             {/* Three Institutional Vetting Micro-Cards */}
@@ -247,7 +260,8 @@ function SignUpPage() {
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    Beneficial ownership, institutional registry checks (LEI / KYB), and verifiable executive signatory authorization required for every account.
+                    Beneficial ownership, institutional registry checks (LEI / KYB), and verifiable
+                    executive signatory authorization required for every account.
                   </p>
                 </div>
               </div>
@@ -268,7 +282,8 @@ function SignUpPage() {
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    No cold outreach, scraping, or indexed contact lists. Identity and client specifics remain blinded until mutual bilateral agreement is ratified.
+                    No cold outreach, scraping, or indexed contact lists. Identity and client
+                    specifics remain blinded until mutual bilateral agreement is ratified.
                   </p>
                 </div>
               </div>
@@ -289,7 +304,8 @@ function SignUpPage() {
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    Enforceable commercial rules governing transparent revenue share covenants (10%–25%), co-selling, and direct reciprocal distribution introductions.
+                    Enforceable commercial rules governing transparent revenue share covenants
+                    (10%–25%), co-selling, and direct reciprocal distribution introductions.
                   </p>
                 </div>
               </div>

@@ -1,218 +1,158 @@
 # Clerk Authentication Integration: Block-by-Block Documentation
 
-This guide provides a detailed, block-by-block explanation of how **Clerk Authentication** is integrated into the Nexorem React workspace.
+This guide provides a comprehensive, block-by-block explanation of how **Clerk Authentication** is integrated into **The Relay** using **TanStack Start (SSR)**, **TanStack Router**, and **Prisma ORM**.
 
 ---
 
-## Block 1: Entry Point Provider Configuration (`src/main.tsx`)
+## Block 1: SSR Middleware & TanStack Start Server (`src/start.ts` & `src/server.ts`)
 
-This block initializes the main React DOM tree.
+TanStack Start handles server-side rendering and API/RPC server functions via Nitro/H3.
 
-### Code Snippet
+### Implementation
+- `src/start.ts` mounts Clerk's middleware:
+  ```ts
+  import { clerkMiddleware } from "@clerk/tanstack-react-start/server";
+  import { createStartHandler, defaultStreamHandler } from "@tanstack/react-start/server";
 
-```tsx
-// main.tsx (Lines 20-25)
-// NOTE: ClerkProvider must be INSIDE BrowserRouter (in App.tsx) so Clerk can
-// use React Router's navigate function for redirects. Moving it here wraps App
-// which already contains BrowserRouter — see App.tsx for the correct structure.
-createRoot(document.getElementById("root")!).render(<App />);
-```
-
-### Explanation
-
-- **BrowserRouter Dependency:** Clerk needs React Router's context to handle SPA navigation properly during sign-ins and redirects.
-- **Provider Wrapper location:** Instead of wrapping `<App />` directly in `main.tsx`, `ClerkProvider` is nested inside `<App />` under the `<BrowserRouter>` component (see Block 2).
+  export default createStartHandler({
+    createRouter,
+  })(clerkMiddleware(defaultStreamHandler));
+  ```
+- **Session Resolution:** Clerk middleware intercepts incoming HTTP requests, decodes session tokens/cookies, and hydrates the Clerk auth context on the server side prior to rendering or executing server functions.
 
 ---
 
-## Block 2: Router Integration Wrapper (`src/App.tsx`)
+## Block 2: Root Provider Configuration (`src/routes/__root.tsx`)
 
-This block couples Clerk's redirect engine with React Router v6's navigation system.
+The root route layout encapsulates the entire client tree in Clerk's React context.
 
-### Code Snippet
-
+### Implementation
 ```tsx
-// App.tsx (Lines 318-346)
-const ClerkProviderWithRouter = ({ children }: { children: React.ReactNode }) => {
-  const navigate = useNavigate();
+import { ClerkProvider } from "@clerk/tanstack-react-start";
+
+function RootComponent() {
+  const { queryClient } = Route.useRouteContext();
+  const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+
   return (
     <ClerkProvider
-      publishableKey={PUBLISHABLE_KEY}
-      afterSignOutUrl="/login"
-      routerPush={(to) => navigate(to)}
-      routerReplace={(to) => navigate(to, { replace: true })}
+      publishableKey={publishableKey}
+      signInUrl="/login"
+      signUpUrl="/signup"
+      signInFallbackRedirectUrl="/opportunities"
+      signUpFallbackRedirectUrl="/opportunities"
+      appearance={{
+        elements: {
+          footer: "hidden",
+        },
+      }}
     >
-      {children}
+      <QueryClientProvider client={queryClient}>
+        <AppLayout />
+      </QueryClientProvider>
     </ClerkProvider>
   );
-};
-
-const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner position="top-left" />
-      <BrowserRouter>
-        <ClerkProviderWithRouter>
-          <AppContent />
-        </ClerkProviderWithRouter>
-      </BrowserRouter>
-    </TooltipProvider>
-  </QueryClientProvider>
-);
-```
-
-### Explanation
-
-- **`useNavigate` Hook:** The `useNavigate` hook is invoked inside `ClerkProviderWithRouter` to capture the router context.
-- **Redirect Redirection binding:** The `routerPush` and `routerReplace` properties tell Clerk to navigate routes using React Router's single-page-app mechanics instead of forcing hard browser reloads.
-
----
-
-## Block 3: Dynamic Axios Token Injector (`src/App.tsx`)
-
-This block binds Clerk's live token generation functions directly into the custom Axios library client instance.
-
-### Code Snippet
-
-```tsx
-// App.tsx (Lines 118-124)
-const { getToken, isSignedIn, isLoaded } = useAuth();
-
-useLayoutEffect(() => {
-  if (isSignedIn) {
-    setTokenProvider((opts) => getToken(opts));
-  } else if (isLoaded) {
-    setTokenProvider(null);
-  }
-}, [isSignedIn, isLoaded, getToken]);
-```
-
-### Explanation
-
-- **`useLayoutEffect` Hooks:** Runs synchronously before browser paint to ensure the token provider function is registered immediately on page mount or login change.
-- **`setTokenProvider`:** Injects a callback function that calls Clerk’s `getToken()` under the hood. This function is stored inside the Axios API wrapper to allow on-the-fly JWT token refreshes.
-
----
-
-## Block 4: Axios Request Interceptor (`src/lib/api.ts`)
-
-This block acts as the gatekeeper for all outgoing API requests, dynamically setting the correct backend headers and JWT format.
-
-### Code Snippet
-
-```ts
-// api.ts (Lines 77-109)
-if (tokenProvider) {
-  try {
-    const templateName = isDirectDB ? "supabase" : undefined;
-    const token = await tokenProvider(templateName ? { template: templateName } : undefined);
-    if (token) {
-      // Check Supabase metadata sync
-      try {
-        const base64Url = token.split(".")[1];
-        const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
-        const payload = JSON.parse(window.atob(base64));
-        if (payload && isDirectDB) {
-          clerkMetadataSynced = !!payload.tenant_id;
-        }
-      } catch (jwtErr) {}
-
-      config.headers.Authorization = `Bearer ${token}`;
-      return config;
-    }
-  } catch (err) {
-    console.error("[API Debug] Clerk token retrieval failed:", err);
-  }
 }
 ```
 
 ### Explanation
-
-- **Live JWT Token retrieval:** Instead of using expired tokens cached in storage, `await tokenProvider()` requests a fresh, verified JWT token from Clerk.
-- **Supabase Template Routing:** If `isDirectDB` is true (meaning a database request bypassing Deno edge functions is active), the interceptor calls `tokenProvider({ template: 'supabase' })`. This asks Clerk to sign the JWT payload using the Supabase templates RS256 signature key, enabling Supabase Row Level Security (RLS) policies to parse user metadata like `tenant_id` and `role`.
+- **Automatic Session Sync:** In TanStack Start, `@clerk/tanstack-react-start` coordinates SSR state with client hydration, avoiding token transmission boilerplate.
+- **Client Fallback:** Defines global fallback redirection targets for sign-in and sign-up flows.
 
 ---
 
-## Block 5: Route Protection Guard (`src/App.tsx`)
+## Block 3: Server Function Authentication (`src/lib/auth.server.ts`)
 
-This block shields authenticated workspace pages from public guest access.
+All authenticated mutations and database queries are executed via TanStack `createServerFn` RPC endpoints.
 
-### Code Snippet
+### Implementation
+```ts
+import { auth, clerkClient } from "@clerk/tanstack-react-start/server";
 
-```tsx
-// App.tsx (Lines 79-102)
-const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-  const { isLoaded, isSignedIn } = useAuth();
-  const sessionToken = sessionStorage.getItem("token");
+export async function getAuthenticatedUser(): Promise<User> {
+  const { userId } = await auth();
 
-  if (!isLoaded) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50/50 backdrop-blur-md">
-        <Loader2 className="h-12 w-12 animate-spin text-primary" />
-      </div>
-    );
+  if (!userId) {
+    throw new Error("Unauthorized: Missing Clerk authentication session context.");
   }
 
-  const hasValidSession = isSignedIn || !!sessionToken;
-  if (!hasValidSession) return <Navigate to="/login" replace />;
-  return <>{children}</>;
-};
+  let dbUser = await UserService.getUserByClerkId(userId);
+  // Reconcile and return user...
+  return dbUser;
+}
 ```
 
 ### Explanation
-
-- **Loading Check:** Renders a spinner while Clerk is loaded (`isLoaded`) to verify session validity.
-- **Session Check:** Allows access if either Clerk is authenticated (`isSignedIn`) OR a database fallback JWT exists in `sessionStorage` (`sessionToken`).
-- **Sign-In Redirect:** Unauthenticated requests are immediately redirected back to `/login`.
+- **No Manual Client Token Passing:** Client components do NOT need to manually call `getToken()` or append `Bearer` headers to server functions. `createServerFn` transmits the session cookies automatically.
+- **`auth()` Helper:** Accesses verified session data directly on the server without extra round-trips.
 
 ---
 
-## Block 6: Customized Theme Integration (`src/pages/AuthPage.tsx`)
+## Block 4: Lazy User Provisioning & Email Reconciliation
 
-This block renders Clerk's sign-in components while overriding styling elements to match Nexorem's premium sand-gold editorial canvas design.
+User accounts in the PostgreSQL database are provisioned and synchronized on-demand.
 
-### Code Snippet
+### Implementation
+Inside `resolveOrCreateUserDuringOnboarding` and `checkOnboardingStatus`:
+1. Check if a database user exists by `clerk_user_id`.
+2. If not found, fetch the primary email from Clerk (`clerkClient().users.getUser(userId)`).
+3. Check if a user record exists with that email (e.g. from prior invitations or seeds).
+4. If found, update `clerk_user_id` on the existing record.
+5. If not found, create a new row in `users` via Prisma.
+6. Dispatch the welcome email via Resend if not previously sent (`clerkUser.privateMetadata.welcome_email_sent`).
 
+---
+
+## Block 5: Route Protection & Clearance Guards
+
+TanStack Router uses `beforeLoad` guards on routes to enforce authentication and vetting clearance:
+
+### Implementation
 ```tsx
-// AuthPage.tsx (Lines 189-217)
-const clerkAppearance = {
-  layout: { shadow: "none" },
-  variables: {
-    shadowShallow: "none",
-    shadowNormal: "none",
-    shadowDeep: "none",
+export const Route = createFileRoute("/onboarding")({
+  beforeLoad: async () => {
+    const status = await checkOnboardingStatus();
+    if (!status?.isAuthenticated) {
+      throw redirect({ to: "/login", replace: true });
+    }
+    if (!status.hasChosenRole) {
+      throw redirect({ to: "/get-started", replace: true });
+    }
   },
-  elements: {
-    rootBox: "w-full shadow-none",
-    card: "shadow-none border-0 bg-transparent p-6 w-full",
-    headerTitle: "text-2xl font-bold tracking-tight text-zinc-900",
-    headerSubtitle: "text-zinc-500 font-medium mt-1 text-sm",
-    socialButtonsBlockButton:
-      "rounded-2xl border-amber-800/15 bg-[#f7f5f0] hover:bg-[#f0ede6] transition-all h-12 shadow-sm",
-    socialButtonsBlockButtonText: "font-semibold text-zinc-700",
-    formButtonPrimary:
-      "bg-[#1e1e1a] hover:bg-zinc-800 rounded-2xl h-12 text-xs font-bold uppercase tracking-widest shadow-lg transition-all active:scale-[0.98]",
-    formFieldInput:
-      "h-12 rounded-xl border-amber-800/15 bg-[#f7f5f0]/60 focus:bg-white focus:border-[#c5a880] focus:ring-2 focus:ring-[#c5a880]/10 transition-all text-zinc-800",
-    formFieldLabel: "text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-1.5 ml-1",
-    footerActionLink: "text-[#c5a880] font-bold hover:text-[#b4976f] transition-colors",
-    dividerRow: "hidden",
-    formResendCodeLink: "text-[#c5a880] font-bold",
-    identityPreviewText: "font-semibold",
-    formFieldInputShowPasswordButton: "text-zinc-400 hover:text-[#c5a880]",
-    footer: "hidden",
-  },
-};
-
-// ... inside render block:
-<SignIn routing="path" path="/login" forceRedirectUrl="/login" appearance={clerkAppearance} />;
+  // ...
+});
 ```
 
 ### Explanation
+- **Server-Side Evaluation:** Runs before rendering the route component, preventing unauthorized content flashing.
+- **Role Enforced Routing:** Directs unconfigured users to `/get-started`, unvetted businesses to `/onboarding`, and completed profiles to `/opportunities` or `/insights`.
 
-- **Appearance Styling Tokens:** Removes all default Clerk component shadows (`shadowShallow`, `shadowDeep`, `rootBox: shadow-none`) to align with a flat editorial aesthetic.
-- **Custom CSS Classes:** Passes tailored Tailwind class names in the `elements` mapping to configure:
-  - Input field heights, borders, and colors (`bg-[#f7f5f0]/60 focus:border-[#c5a880]`).
-  - Primary button styles in brand colors (`bg-[#1e1e1a]`).
-  - Font sizes and alignments (`formFieldLabel: text-[10px] uppercase`).
+---
+
+## Block 6: Customized Executive Theme Integration (`src/routes/signup.tsx` & `src/routes/login.tsx`)
+
+The Clerk components (`<SignUp />` and `<SignIn />`) use custom appearance overrides matching The Relay's Swiss-inspired Executive Monochrome design system:
+
+```tsx
+const clerkAppearance = {
+  layout: {
+    shadow: "none",
+    socialButtonsVariant: "blockButton",
+    socialButtonsPlacement: "top",
+  },
+  variables: {
+    colorPrimary: "#0F172A",
+    colorBackground: "white",
+    colorText: "#0F172A",
+    colorTextSecondary: "#64748B",
+    colorInputText: "#0F172A",
+    colorInputBackground: "#F8FAFC",
+    borderRadius: "0.75rem",
+  },
+  elements: {
+    card: "w-full max-w-[440px] shadow-xl shadow-slate-900/5 border border-slate-200/80 bg-white p-5 sm:p-8 rounded-2xl",
+    formButtonPrimary: "w-full h-12 bg-[#0F172A] hover:bg-slate-800 text-white rounded-xl text-sm font-medium",
+    // ...
+  },
+};
+```

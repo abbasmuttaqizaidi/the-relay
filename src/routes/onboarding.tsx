@@ -140,7 +140,9 @@ function OnboardingPage() {
 
   // Dynamic Business Record & Status
   const [businessId, setBusinessId] = useState<string | null>(null);
-  const [businessStatus, setBusinessStatus] = useState<"unregistered" | "pending" | "approved" | "rejected">("unregistered");
+  const [businessStatus, setBusinessStatus] = useState<
+    "unregistered" | "pending" | "approved" | "rejected"
+  >("unregistered");
   const [memberSinceDate, setMemberSinceDate] = useState<string>("");
   const [exchangeCount, setExchangeCount] = useState<number>(0);
   const [reciprocalParity, setReciprocalParity] = useState<string>("100%");
@@ -180,9 +182,7 @@ function OnboardingPage() {
     onSuccess: (_res, vars) => {
       queryClient.invalidateQueries({ queryKey: ["business-associates"] });
       toast.success(
-        vars.action === "approve"
-          ? "Associate approved successfully!"
-          : "Request declined."
+        vars.action === "approve" ? "Associate approved successfully!" : "Request declined.",
       );
     },
     onError: (err: any) => {
@@ -191,8 +191,7 @@ function OnboardingPage() {
   });
 
   const removeMutation = useMutation({
-    mutationFn: (vars: { recordId: string }) =>
-      removeApprovedAssociate({ data: vars }),
+    mutationFn: (vars: { recordId: string }) => removeApprovedAssociate({ data: vars }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["business-associates"] });
       toast.success("Associate removed.");
@@ -322,12 +321,17 @@ function OnboardingPage() {
           if (localAck) ackStatus = true;
         } catch (_) {}
 
-        if (res && (res.legalAckAccepted || res.hasBusiness || (res.business && res.business.status !== "unregistered"))) {
+        if (
+          res &&
+          (res.legalAckAccepted ||
+            res.hasBusiness ||
+            (res.business && res.business.status !== "unregistered"))
+        ) {
           ackStatus = true;
           try {
             localStorage.setItem(
               "relay.legal_ack_accepted.v1",
-              JSON.stringify({ acceptedAt: new Date().toISOString(), version: "1.0.0" })
+              JSON.stringify({ acceptedAt: new Date().toISOString(), version: "1.0.0" }),
             );
           } catch (_) {}
         }
@@ -360,7 +364,7 @@ function OnboardingPage() {
           if (biz.created_at) {
             const date = new Date(biz.created_at);
             setMemberSinceDate(
-              date.toLocaleDateString("en-US", { month: "short", year: "numeric" })
+              date.toLocaleDateString("en-US", { month: "short", year: "numeric" }),
             );
           }
 
@@ -368,13 +372,11 @@ function OnboardingPage() {
           const telemetry = (res as any).telemetry;
           const completed = telemetry?.completedExchanges ?? 0;
           setExchangeCount(completed);
-          setReciprocalParity(
-            telemetry?.reciprocalParity ?? (completed > 0 ? "100%" : "—")
-          );
+          setReciprocalParity(telemetry?.reciprocalParity ?? (completed > 0 ? "100%" : "—"));
         } else {
           setBusinessStatus("unregistered");
           setMemberSinceDate(
-            new Date().toLocaleDateString("en-US", { month: "short", year: "numeric" })
+            new Date().toLocaleDateString("en-US", { month: "short", year: "numeric" }),
           );
           setExchangeCount(0);
           setReciprocalParity("—");
@@ -423,10 +425,20 @@ function OnboardingPage() {
       toast.error("Company name is required.");
       return;
     }
-    if (website.trim() && !website.startsWith("http")) {
-      toast.error("Please enter a valid website starting with http:// or https://");
-      return;
+
+    let normalizedWebsite = website.trim();
+    if (normalizedWebsite && !/^https?:\/\//i.test(normalizedWebsite)) {
+      normalizedWebsite = "https://" + normalizedWebsite;
     }
+    if (normalizedWebsite) {
+      try {
+        new URL(normalizedWebsite);
+      } catch {
+        toast.error("Please enter a valid website starting with http:// or https://");
+        return;
+      }
+    }
+
     if (linkedinUrl.trim() && !linkedinUrl.toLowerCase().includes("linkedin.com/")) {
       toast.error("Please enter a valid LinkedIn URL.");
       return;
@@ -434,17 +446,11 @@ function OnboardingPage() {
 
     setLoading(true);
     try {
-      await getToken();
-
       // Resolve logo URL from website domain if no custom logo is entered
       let finalLogoUrl = logoUrlInput?.trim() || undefined;
-      if (!finalLogoUrl && website.trim()) {
+      if (!finalLogoUrl && normalizedWebsite) {
         try {
-          let hostname = website.trim();
-          if (!/^https?:\/\//i.test(hostname)) {
-            hostname = "http://" + hostname;
-          }
-          const parsed = new URL(hostname);
+          const parsed = new URL(normalizedWebsite);
           const domain = parsed.hostname.replace(/^www\./i, "");
           if (domain) {
             finalLogoUrl = `https://logo.clearbit.com/${domain}`;
@@ -460,7 +466,7 @@ function OnboardingPage() {
           data: {
             business_id: businessId,
             company_name: companyName.trim(),
-            website: website.trim(),
+            website: normalizedWebsite,
             industry,
             description: description.trim() || undefined,
             linkedin_url: linkedinUrl.trim() || undefined,
@@ -479,7 +485,7 @@ function OnboardingPage() {
         savedBusiness = await createBusiness({
           data: {
             company_name: companyName.trim(),
-            website: website.trim(),
+            website: normalizedWebsite,
             industry,
             description: description.trim() || undefined,
             linkedin_url: linkedinUrl.trim() || undefined,
@@ -520,7 +526,11 @@ function OnboardingPage() {
           ...(prev || {}),
           isAuthenticated: true,
           hasBusiness: true,
-          business: savedBusiness || { id: businessId, company_name: companyName.trim(), status: businessStatus || "pending" },
+          business: savedBusiness || {
+            id: businessId,
+            company_name: companyName.trim(),
+            status: businessStatus || "pending",
+          },
           userType: "business",
           hasChosenRole: true,
           onboardingCompleted: true,
@@ -539,7 +549,8 @@ function OnboardingPage() {
     }
   };
 
-  const memberYear = memberSinceDate || new Date().toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  const memberYear =
+    memberSinceDate || new Date().toLocaleDateString("en-US", { month: "short", year: "numeric" });
   const initials = getInitials(companyName);
   const dealCode = businessId
     ? `RELAY-ENT-${businessId.slice(0, 4).toUpperCase()}`
@@ -550,9 +561,11 @@ function OnboardingPage() {
       <main className="w-full pt-1 sm:pt-6 bg-white">
         <div className="flex flex-col w-full">
           <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 pt-1 pb-6 sm:py-6 flex flex-col gap-4 sm:gap-6">
-            
             {/* Top Page Banner */}
-            <div id="business-profile-header" className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-3 sm:pb-4 border-b border-[#e2e8f0]">
+            <div
+              id="business-profile-header"
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-3 sm:pb-4 border-b border-[#e2e8f0]"
+            >
               <div>
                 <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-[#0b1c30] font-display">
                   Business Profile
@@ -576,7 +589,9 @@ function OnboardingPage() {
                   disabled={!isAckAccepted || loading}
                 >
                   {loading && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />}
-                  <span>{loading ? "Saving..." : businessId ? "Save Changes" : "Complete Registration"}</span>
+                  <span>
+                    {loading ? "Saving..." : businessId ? "Save Changes" : "Complete Registration"}
+                  </span>
                 </Button>
               </div>
             </div>
@@ -596,7 +611,9 @@ function OnboardingPage() {
                       Terms of Service &amp; Legal Framework Not Accepted
                     </h4>
                     <p className="text-xs text-amber-800 leading-relaxed">
-                      You must review and agree to the Relay Business Onboarding Legal Framework before you can register or edit your business profile. All profile fields are currently disabled.
+                      You must review and agree to the Relay Business Onboarding Legal Framework
+                      before you can register or edit your business profile. All profile fields are
+                      currently disabled.
                     </p>
                   </div>
                 </div>
@@ -731,7 +748,7 @@ function OnboardingPage() {
                     <Upload className="w-3.5 h-3.5 pointer-events-none text-slate-600" />
                   )}
                   <span className="pointer-events-none">
-                    {uploadingLogo ? "Uploading..." : (logoUrlInput ? "Change Photo" : "Upload Logo")}
+                    {uploadingLogo ? "Uploading..." : logoUrlInput ? "Change Photo" : "Upload Logo"}
                   </span>
                 </button>
                 {logoUrlInput && (
@@ -756,12 +773,13 @@ function OnboardingPage() {
 
             {/* Grid Layout (12 columns) */}
             <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              
               {/* Left Main Column (8 cols) */}
               <div className="lg:col-span-8 flex flex-col gap-6">
-                
                 {/* Section 1: Company Details */}
-                <section id="company-details-section" className="p-4 sm:p-6 rounded-xl bg-white border border-slate-200 shadow-xs flex flex-col gap-4">
+                <section
+                  id="company-details-section"
+                  className="p-4 sm:p-6 rounded-xl bg-white border border-slate-200 shadow-xs flex flex-col gap-4"
+                >
                   <div className="border-b border-slate-200 pb-3">
                     <h3 className="text-base font-bold text-slate-900 font-display">
                       Company Details
@@ -772,7 +790,6 @@ function OnboardingPage() {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                    
                     {/* Company Legal Name */}
                     <div className="flex flex-col gap-1.5 sm:col-span-2">
                       <Label htmlFor="company-name" required>
@@ -794,15 +811,17 @@ function OnboardingPage() {
                       <Label htmlFor="industry" required>
                         Primary Industry
                       </Label>
-                      <Select value={industry} onValueChange={setIndustry} disabled={!isAckAccepted}>
+                      <Select
+                        value={industry}
+                        onValueChange={setIndustry}
+                        disabled={!isAckAccepted}
+                      >
                         <SelectTrigger id="industry">
                           <SelectValue placeholder="Select primary industry" />
                         </SelectTrigger>
                         <SelectContent>
                           {industry && !INDUSTRIES.includes(industry) && (
-                            <SelectItem value={industry}>
-                              {industry}
-                            </SelectItem>
+                            <SelectItem value={industry}>{industry}</SelectItem>
                           )}
                           {INDUSTRIES.map((ind) => (
                             <SelectItem key={ind} value={ind}>
@@ -815,9 +834,7 @@ function OnboardingPage() {
 
                     {/* HQ Location */}
                     <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="hq-location">
-                        HQ Location
-                      </Label>
+                      <Label htmlFor="hq-location">HQ Location</Label>
                       <Input
                         id="hq-location"
                         type="text"
@@ -830,33 +847,33 @@ function OnboardingPage() {
 
                     {/* Founded Year */}
                     <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="founded-year">
-                        Founded Year
-                      </Label>
+                      <Label htmlFor="founded-year">Founded Year</Label>
                       <Input
                         id="founded-year"
                         type="number"
                         disabled={!isAckAccepted}
                         placeholder="2018"
                         value={foundedYear}
-                        onChange={(e) => setFoundedYear(e.target.value ? parseInt(e.target.value) : "")}
+                        onChange={(e) =>
+                          setFoundedYear(e.target.value ? parseInt(e.target.value) : "")
+                        }
                       />
                     </div>
 
                     {/* Company Size */}
                     <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="company-size">
-                        Company Size
-                      </Label>
-                      <Select value={companySize} onValueChange={setCompanySize} disabled={!isAckAccepted}>
+                      <Label htmlFor="company-size">Company Size</Label>
+                      <Select
+                        value={companySize}
+                        onValueChange={setCompanySize}
+                        disabled={!isAckAccepted}
+                      >
                         <SelectTrigger id="company-size">
                           <SelectValue placeholder="Select company size" />
                         </SelectTrigger>
                         <SelectContent>
                           {companySize && !COMPANY_SIZES.includes(companySize) && (
-                            <SelectItem value={companySize}>
-                              {companySize}
-                            </SelectItem>
+                            <SelectItem value={companySize}>{companySize}</SelectItem>
                           )}
                           {COMPANY_SIZES.map((size) => (
                             <SelectItem key={size} value={size}>
@@ -869,18 +886,18 @@ function OnboardingPage() {
 
                     {/* Company Type */}
                     <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="company-type">
-                        Company Type
-                      </Label>
-                      <Select value={companyType} onValueChange={setCompanyType} disabled={!isAckAccepted}>
+                      <Label htmlFor="company-type">Company Type</Label>
+                      <Select
+                        value={companyType}
+                        onValueChange={setCompanyType}
+                        disabled={!isAckAccepted}
+                      >
                         <SelectTrigger id="company-type">
                           <SelectValue placeholder="Select company type" />
                         </SelectTrigger>
                         <SelectContent>
                           {companyType && !COMPANY_TYPES.includes(companyType) && (
-                            <SelectItem value={companyType}>
-                              {companyType}
-                            </SelectItem>
+                            <SelectItem value={companyType}>{companyType}</SelectItem>
                           )}
                           {COMPANY_TYPES.map((type) => (
                             <SelectItem key={type} value={type}>
@@ -893,18 +910,18 @@ function OnboardingPage() {
 
                     {/* Funding Stage */}
                     <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="funding-stage">
-                        Funding Stage
-                      </Label>
-                      <Select value={fundingStage} onValueChange={setFundingStage} disabled={!isAckAccepted}>
+                      <Label htmlFor="funding-stage">Funding Stage</Label>
+                      <Select
+                        value={fundingStage}
+                        onValueChange={setFundingStage}
+                        disabled={!isAckAccepted}
+                      >
                         <SelectTrigger id="funding-stage">
                           <SelectValue placeholder="Select funding stage" />
                         </SelectTrigger>
                         <SelectContent>
                           {fundingStage && !FUNDING_STAGES.includes(fundingStage) && (
-                            <SelectItem value={fundingStage}>
-                              {fundingStage}
-                            </SelectItem>
+                            <SelectItem value={fundingStage}>{fundingStage}</SelectItem>
                           )}
                           {FUNDING_STAGES.map((stage) => (
                             <SelectItem key={stage} value={stage}>
@@ -917,9 +934,7 @@ function OnboardingPage() {
 
                     {/* Website URL (Optional) */}
                     <div className="flex flex-col gap-1.5 sm:col-span-2">
-                      <Label htmlFor="website-url">
-                        Website URL (Optional)
-                      </Label>
+                      <Label htmlFor="website-url">Website URL (Optional)</Label>
                       <div className="relative flex items-center">
                         <Input
                           id="website-url"
@@ -953,9 +968,7 @@ function OnboardingPage() {
                     {/* Logo URL & Upload (Optional field) */}
                     <div className="flex flex-col gap-1.5 sm:col-span-2">
                       <div className="flex items-center justify-between">
-                        <Label htmlFor="logo-url-field">
-                          Company Logo (Optional)
-                        </Label>
+                        <Label htmlFor="logo-url-field">Company Logo (Optional)</Label>
                         <span className="text-[11px] text-[#575f6e]">
                           Max 5MB • PNG, JPG, WebP, SVG
                         </span>
@@ -983,7 +996,9 @@ function OnboardingPage() {
                           ) : (
                             <Upload className="w-3.5 h-3.5 pointer-events-none" />
                           )}
-                          <span className="pointer-events-none">{uploadingLogo ? "Uploading..." : "Choose Photo"}</span>
+                          <span className="pointer-events-none">
+                            {uploadingLogo ? "Uploading..." : "Choose Photo"}
+                          </span>
                         </button>
                         {logoUrlInput && (
                           <Button
@@ -1008,9 +1023,7 @@ function OnboardingPage() {
                     {/* Market Positioning & Objectives */}
                     <div className="flex flex-col gap-1.5 sm:col-span-2">
                       <div className="flex items-center justify-between">
-                        <Label htmlFor="description">
-                          Market Positioning & Objectives
-                        </Label>
+                        <Label htmlFor="description">Market Positioning & Objectives</Label>
                         <span className="font-mono text-[11px] text-[#575f6e]" id="char-counter">
                           {description.length} / 1000
                         </span>
@@ -1025,7 +1038,6 @@ function OnboardingPage() {
                         onChange={(e) => setDescription(e.target.value)}
                       />
                     </div>
-
                   </div>
                 </section>
 
@@ -1113,16 +1125,16 @@ function OnboardingPage() {
                         <Loader2 className="w-4 h-4 animate-spin mr-1" /> Submitting credentials...
                       </>
                     ) : (
-                      <span>{businessId ? "Save Profile Changes" : "Save & Complete Registration"}</span>
+                      <span>
+                        {businessId ? "Save Profile Changes" : "Save & Complete Registration"}
+                      </span>
                     )}
                   </Button>
                 </div>
-
               </div>
 
               {/* Right Sidebar (4 cols) - Dynamic Verification & Status */}
               <div className="lg:col-span-4 flex flex-col gap-6">
-                
                 {/* Section 1: Verification & Status */}
                 <section className="p-4 sm:p-6 rounded-xl bg-white border border-[#e2e8f0] shadow-xs flex flex-col gap-4">
                   <div className="border-b border-[#e2e8f0] pb-3">
@@ -1135,11 +1147,14 @@ function OnboardingPage() {
                   </div>
 
                   <div className="flex flex-col gap-2.5 pt-1">
-                    
                     {/* Status Item */}
                     <div className="flex items-center justify-between p-3 rounded-lg bg-white border border-[#e2e8f0]">
                       <div className="flex items-center gap-3">
-                        <DynamicRegistrationMark status={businessStatus} size={28} className="shrink-0 drop-shadow-xs" />
+                        <DynamicRegistrationMark
+                          status={businessStatus}
+                          size={28}
+                          className="shrink-0 drop-shadow-xs"
+                        />
                         <div>
                           <div className="text-xs font-semibold text-[#0b1c30]">Status</div>
                           <div className="text-[11px] text-[#575f6e]">
@@ -1156,28 +1171,33 @@ function OnboardingPage() {
                     <div className="flex items-center justify-between p-3 rounded-lg bg-white border border-[#e2e8f0]">
                       <div className="flex items-center gap-3">
                         <div className="w-7 h-7 rounded-full bg-slate-50 border border-[#e2e8f0] flex items-center justify-center">
-                          <EyeOff className={`w-4 h-4 ${businessStatus === "approved" ? "text-[#047857]" : "text-[#575f6e]"}`} />
+                          <EyeOff
+                            className={`w-4 h-4 ${businessStatus === "approved" ? "text-[#047857]" : "text-[#575f6e]"}`}
+                          />
                         </div>
                         <div>
-                          <div className="text-xs font-semibold text-[#0b1c30]">Bilateral Masking</div>
+                          <div className="text-xs font-semibold text-[#0b1c30]">
+                            Bilateral Masking
+                          </div>
                           <div className="text-[11px] text-[#575f6e]">
                             {businessStatus === "approved"
                               ? "Stage 4 Blinded"
                               : businessStatus === "pending"
-                              ? "Stage 1 Blinded (Pre-Approval)"
-                              : "Blinded until Stage 4 Approval"}
+                                ? "Stage 1 Blinded (Pre-Approval)"
+                                : "Blinded until Stage 4 Approval"}
                           </div>
                         </div>
                       </div>
-                      <span className={`px-2 py-0.5 rounded font-mono text-[10px] uppercase font-bold border ${
-                        businessStatus === "approved"
-                          ? "bg-white text-[#047857] border-[#a7f3d0]"
-                          : "bg-white text-[#575f6e] border-slate-200"
-                      }`}>
+                      <span
+                        className={`px-2 py-0.5 rounded font-mono text-[10px] uppercase font-bold border ${
+                          businessStatus === "approved"
+                            ? "bg-white text-[#047857] border-[#a7f3d0]"
+                            : "bg-white text-[#575f6e] border-slate-200"
+                        }`}
+                      >
                         {businessStatus === "approved" ? "Active" : "Protected"}
                       </span>
                     </div>
-
                   </div>
                 </section>
 
@@ -1362,9 +1382,7 @@ function OnboardingPage() {
                               type="button"
                               title="Remove associate"
                               disabled={removeMutation.isPending}
-                              onClick={() =>
-                                removeMutation.mutate({ recordId: assoc.recordId })
-                              }
+                              onClick={() => removeMutation.mutate({ recordId: assoc.recordId })}
                               className="shrink-0 w-7 h-7 rounded-md border border-slate-200 bg-white hover:bg-red-50 hover:border-red-200 flex items-center justify-center text-slate-400 hover:text-red-500 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                               {removeMutation.isPending ? (
@@ -1389,7 +1407,6 @@ function OnboardingPage() {
                     )}
                   </section>
                 )}
-
               </div>
             </form>
           </div>
@@ -1399,7 +1416,11 @@ function OnboardingPage() {
             <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-8">
               <div className="flex flex-col md:flex-row items-center justify-between gap-4 pb-6 border-b border-[#e2e8f0]">
                 <div className="flex items-center gap-2">
-                  <img alt="The Relay Wordmark Logo" className="h-6 w-auto object-contain" src={logoUrl} />
+                  <img
+                    alt="The Relay Wordmark Logo"
+                    className="h-6 w-auto object-contain"
+                    src={logoUrl}
+                  />
                   <span className="font-bold text-[#0b1c30] font-display">The Relay</span>
                   <span className="text-xs text-[#575f6e] ml-2 hidden sm:inline">
                     B2B Reciprocal Exchange Architecture
@@ -1421,7 +1442,10 @@ function OnboardingPage() {
                 </div>
               </div>
               <div className="flex flex-col md:flex-row items-center justify-between gap-2 pt-4 text-xs text-[#575f6e]">
-                <p>Privacy by Default • Bilateral Contact Release in Stage 4 • Verified Enterprise Identity</p>
+                <p>
+                  Privacy by Default • Bilateral Contact Release in Stage 4 • Verified Enterprise
+                  Identity
+                </p>
                 <div className="flex items-center gap-2 font-mono text-[11px] text-[#575f6e]">
                   <span>SECURED PROTOCOL</span>
                   <span className="w-2 h-2 rounded-full bg-[#00b07a]"></span>

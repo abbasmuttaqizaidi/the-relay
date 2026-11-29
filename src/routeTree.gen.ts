@@ -40,6 +40,7 @@ import { Route as NetworkRouteImport } from './routes/network'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OpportunitiesRouteImport } from './routes/opportunities'
 import { Route as PostRouteImport } from './routes/post'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ProposalsRouteImport } from './routes/proposals'
 import { Route as QueryRelayRouteImport } from './routes/query-relay'
@@ -50,6 +51,7 @@ import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as SolutionsRouteImport } from './routes/solutions'
 import { Route as SsoCallbackRouteImport } from './routes/sso-callback'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TrustAndSafetyRouteImport } from './routes/trust-and-safety'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as WhatToDoWithUnqualifiedLeadsRouteImport } from './routes/what-to-do-with-unqualified-leads'
@@ -58,11 +60,15 @@ import { Route as ConnectionsIdRouteImport } from './routes/connections.$id'
 import { Route as InsightsIndexRouteImport } from './routes/insights.index'
 import { Route as InsightsIdRouteImport } from './routes/insights.$id'
 import { Route as InsightsAskRouteImport } from './routes/insights.ask'
+import { Route as LoginSplatRouteImport } from './routes/login_.$'
 import { Route as LoginSsoCallbackRouteImport } from './routes/login_.sso-callback'
 import { Route as OpportunitiesIndexRouteImport } from './routes/opportunities.index'
 import { Route as OpportunitiesMyRouteImport } from './routes/opportunities.my'
 import { Route as RequestsIncomingRouteImport } from './routes/requests.incoming'
 import { Route as RequestsSentRouteImport } from './routes/requests.sent'
+import { Route as SignInSplatRouteImport } from './routes/sign-in_.$'
+import { Route as SignUpSplatRouteImport } from './routes/sign-up_.$'
+import { Route as SignupSplatRouteImport } from './routes/signup_.$'
 import { Route as SignupSsoCallbackRouteImport } from './routes/signup_.sso-callback'
 import { Route as InsightsKnowledgeIdRouteImport } from './routes/insights.knowledge.$id'
 import { Route as InsightsKnowledgeNewRouteImport } from './routes/insights.knowledge.new'
@@ -227,6 +233,11 @@ const PostRoute = PostRouteImport.update({
   path: '/post',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -277,6 +288,11 @@ const SsoCallbackRoute = SsoCallbackRouteImport.update({
   path: '/sso-callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TrustAndSafetyRoute = TrustAndSafetyRouteImport.update({
   id: '/trust-and-safety',
   path: '/trust-and-safety',
@@ -318,6 +334,11 @@ const InsightsAskRoute = InsightsAskRouteImport.update({
   path: '/ask',
   getParentRoute: () => InsightsRoute,
 } as any)
+const LoginSplatRoute = LoginSplatRouteImport.update({
+  id: '/login_/$',
+  path: '/login/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginSsoCallbackRoute = LoginSsoCallbackRouteImport.update({
   id: '/login_/sso-callback',
   path: '/login/sso-callback',
@@ -341,6 +362,21 @@ const RequestsIncomingRoute = RequestsIncomingRouteImport.update({
 const RequestsSentRoute = RequestsSentRouteImport.update({
   id: '/requests/sent',
   path: '/requests/sent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInSplatRoute = SignInSplatRouteImport.update({
+  id: '/sign-in_/$',
+  path: '/sign-in/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignUpSplatRoute = SignUpSplatRouteImport.update({
+  id: '/sign-up_/$',
+  path: '/sign-up/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignupSplatRoute = SignupSplatRouteImport.update({
+  id: '/signup_/$',
+  path: '/signup/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignupSsoCallbackRoute = SignupSsoCallbackRouteImport.update({
@@ -396,6 +432,7 @@ export interface FileRoutesByFullPath {
   '/onboarding': typeof OnboardingRoute
   '/opportunities': typeof OpportunitiesRouteWithChildren
   '/post': typeof PostRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/proposals': typeof ProposalsRoute
   '/query-relay': typeof QueryRelayRoute
@@ -406,16 +443,21 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/solutions': typeof SolutionsRoute
   '/sso-callback': typeof SsoCallbackRoute
+  '/terms': typeof TermsRoute
   '/trust-and-safety': typeof TrustAndSafetyRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/what-to-do-with-unqualified-leads': typeof WhatToDoWithUnqualifiedLeadsRoute
   '/connections/$id': typeof ConnectionsIdRoute
   '/insights/$id': typeof InsightsIdRoute
   '/insights/ask': typeof InsightsAskRoute
+  '/login/$': typeof LoginSplatRoute
   '/login/sso-callback': typeof LoginSsoCallbackRoute
   '/opportunities/my': typeof OpportunitiesMyRoute
   '/requests/incoming': typeof RequestsIncomingRoute
   '/requests/sent': typeof RequestsSentRoute
+  '/sign-in/$': typeof SignInSplatRoute
+  '/sign-up/$': typeof SignUpSplatRoute
+  '/signup/$': typeof SignupSplatRoute
   '/signup/sso-callback': typeof SignupSsoCallbackRoute
   '/connections/': typeof ConnectionsIndexRoute
   '/insights/': typeof InsightsIndexRoute
@@ -454,6 +496,7 @@ export interface FileRoutesByTo {
   '/network': typeof NetworkRoute
   '/onboarding': typeof OnboardingRoute
   '/post': typeof PostRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/proposals': typeof ProposalsRoute
   '/query-relay': typeof QueryRelayRoute
@@ -464,16 +507,21 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/solutions': typeof SolutionsRoute
   '/sso-callback': typeof SsoCallbackRoute
+  '/terms': typeof TermsRoute
   '/trust-and-safety': typeof TrustAndSafetyRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/what-to-do-with-unqualified-leads': typeof WhatToDoWithUnqualifiedLeadsRoute
   '/connections/$id': typeof ConnectionsIdRoute
   '/insights/$id': typeof InsightsIdRoute
   '/insights/ask': typeof InsightsAskRoute
+  '/login/$': typeof LoginSplatRoute
   '/login/sso-callback': typeof LoginSsoCallbackRoute
   '/opportunities/my': typeof OpportunitiesMyRoute
   '/requests/incoming': typeof RequestsIncomingRoute
   '/requests/sent': typeof RequestsSentRoute
+  '/sign-in/$': typeof SignInSplatRoute
+  '/sign-up/$': typeof SignUpSplatRoute
+  '/signup/$': typeof SignupSplatRoute
   '/signup/sso-callback': typeof SignupSsoCallbackRoute
   '/connections': typeof ConnectionsIndexRoute
   '/insights': typeof InsightsIndexRoute
@@ -515,6 +563,7 @@ export interface FileRoutesById {
   '/onboarding': typeof OnboardingRoute
   '/opportunities': typeof OpportunitiesRouteWithChildren
   '/post': typeof PostRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/proposals': typeof ProposalsRoute
   '/query-relay': typeof QueryRelayRoute
@@ -525,16 +574,21 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/solutions': typeof SolutionsRoute
   '/sso-callback': typeof SsoCallbackRoute
+  '/terms': typeof TermsRoute
   '/trust-and-safety': typeof TrustAndSafetyRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/what-to-do-with-unqualified-leads': typeof WhatToDoWithUnqualifiedLeadsRoute
   '/connections/$id': typeof ConnectionsIdRoute
   '/insights/$id': typeof InsightsIdRoute
   '/insights/ask': typeof InsightsAskRoute
+  '/login_/$': typeof LoginSplatRoute
   '/login_/sso-callback': typeof LoginSsoCallbackRoute
   '/opportunities/my': typeof OpportunitiesMyRoute
   '/requests/incoming': typeof RequestsIncomingRoute
   '/requests/sent': typeof RequestsSentRoute
+  '/sign-in_/$': typeof SignInSplatRoute
+  '/sign-up_/$': typeof SignUpSplatRoute
+  '/signup_/$': typeof SignupSplatRoute
   '/signup_/sso-callback': typeof SignupSsoCallbackRoute
   '/connections/': typeof ConnectionsIndexRoute
   '/insights/': typeof InsightsIndexRoute
@@ -577,6 +631,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/opportunities'
     | '/post'
+    | '/privacy'
     | '/profile'
     | '/proposals'
     | '/query-relay'
@@ -587,16 +642,21 @@ export interface FileRouteTypes {
     | '/signup'
     | '/solutions'
     | '/sso-callback'
+    | '/terms'
     | '/trust-and-safety'
     | '/unsubscribe'
     | '/what-to-do-with-unqualified-leads'
     | '/connections/$id'
     | '/insights/$id'
     | '/insights/ask'
+    | '/login/$'
     | '/login/sso-callback'
     | '/opportunities/my'
     | '/requests/incoming'
     | '/requests/sent'
+    | '/sign-in/$'
+    | '/sign-up/$'
+    | '/signup/$'
     | '/signup/sso-callback'
     | '/connections/'
     | '/insights/'
@@ -635,6 +695,7 @@ export interface FileRouteTypes {
     | '/network'
     | '/onboarding'
     | '/post'
+    | '/privacy'
     | '/profile'
     | '/proposals'
     | '/query-relay'
@@ -645,16 +706,21 @@ export interface FileRouteTypes {
     | '/signup'
     | '/solutions'
     | '/sso-callback'
+    | '/terms'
     | '/trust-and-safety'
     | '/unsubscribe'
     | '/what-to-do-with-unqualified-leads'
     | '/connections/$id'
     | '/insights/$id'
     | '/insights/ask'
+    | '/login/$'
     | '/login/sso-callback'
     | '/opportunities/my'
     | '/requests/incoming'
     | '/requests/sent'
+    | '/sign-in/$'
+    | '/sign-up/$'
+    | '/signup/$'
     | '/signup/sso-callback'
     | '/connections'
     | '/insights'
@@ -695,6 +761,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/opportunities'
     | '/post'
+    | '/privacy'
     | '/profile'
     | '/proposals'
     | '/query-relay'
@@ -705,16 +772,21 @@ export interface FileRouteTypes {
     | '/signup'
     | '/solutions'
     | '/sso-callback'
+    | '/terms'
     | '/trust-and-safety'
     | '/unsubscribe'
     | '/what-to-do-with-unqualified-leads'
     | '/connections/$id'
     | '/insights/$id'
     | '/insights/ask'
+    | '/login_/$'
     | '/login_/sso-callback'
     | '/opportunities/my'
     | '/requests/incoming'
     | '/requests/sent'
+    | '/sign-in_/$'
+    | '/sign-up_/$'
+    | '/signup_/$'
     | '/signup_/sso-callback'
     | '/connections/'
     | '/insights/'
@@ -756,6 +828,7 @@ export interface RootRouteChildren {
   OnboardingRoute: typeof OnboardingRoute
   OpportunitiesRoute: typeof OpportunitiesRouteWithChildren
   PostRoute: typeof PostRoute
+  PrivacyRoute: typeof PrivacyRoute
   ProfileRoute: typeof ProfileRoute
   ProposalsRoute: typeof ProposalsRoute
   QueryRelayRoute: typeof QueryRelayRoute
@@ -766,13 +839,18 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   SolutionsRoute: typeof SolutionsRoute
   SsoCallbackRoute: typeof SsoCallbackRoute
+  TermsRoute: typeof TermsRoute
   TrustAndSafetyRoute: typeof TrustAndSafetyRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
   WhatToDoWithUnqualifiedLeadsRoute: typeof WhatToDoWithUnqualifiedLeadsRoute
   ConnectionsIdRoute: typeof ConnectionsIdRoute
+  LoginSplatRoute: typeof LoginSplatRoute
   LoginSsoCallbackRoute: typeof LoginSsoCallbackRoute
   RequestsIncomingRoute: typeof RequestsIncomingRoute
   RequestsSentRoute: typeof RequestsSentRoute
+  SignInSplatRoute: typeof SignInSplatRoute
+  SignUpSplatRoute: typeof SignUpSplatRoute
+  SignupSplatRoute: typeof SignupSplatRoute
   SignupSsoCallbackRoute: typeof SignupSsoCallbackRoute
   ConnectionsIndexRoute: typeof ConnectionsIndexRoute
 }
@@ -996,6 +1074,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PostRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile': {
       id: '/profile'
       path: '/profile'
@@ -1066,6 +1151,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SsoCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/trust-and-safety': {
       id: '/trust-and-safety'
       path: '/trust-and-safety'
@@ -1122,6 +1214,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InsightsAskRouteImport
       parentRoute: typeof InsightsRoute
     }
+    '/login_/$': {
+      id: '/login_/$'
+      path: '/login/$'
+      fullPath: '/login/$'
+      preLoaderRoute: typeof LoginSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login_/sso-callback': {
       id: '/login_/sso-callback'
       path: '/login/sso-callback'
@@ -1155,6 +1254,27 @@ declare module '@tanstack/react-router' {
       path: '/requests/sent'
       fullPath: '/requests/sent'
       preLoaderRoute: typeof RequestsSentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in_/$': {
+      id: '/sign-in_/$'
+      path: '/sign-in/$'
+      fullPath: '/sign-in/$'
+      preLoaderRoute: typeof SignInSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-up_/$': {
+      id: '/sign-up_/$'
+      path: '/sign-up/$'
+      fullPath: '/sign-up/$'
+      preLoaderRoute: typeof SignUpSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signup_/$': {
+      id: '/signup_/$'
+      path: '/signup/$'
+      fullPath: '/signup/$'
+      preLoaderRoute: typeof SignupSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/signup_/sso-callback': {
@@ -1265,6 +1385,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingRoute: OnboardingRoute,
   OpportunitiesRoute: OpportunitiesRouteWithChildren,
   PostRoute: PostRoute,
+  PrivacyRoute: PrivacyRoute,
   ProfileRoute: ProfileRoute,
   ProposalsRoute: ProposalsRoute,
   QueryRelayRoute: QueryRelayRoute,
@@ -1275,13 +1396,18 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   SolutionsRoute: SolutionsRoute,
   SsoCallbackRoute: SsoCallbackRoute,
+  TermsRoute: TermsRoute,
   TrustAndSafetyRoute: TrustAndSafetyRoute,
   UnsubscribeRoute: UnsubscribeRoute,
   WhatToDoWithUnqualifiedLeadsRoute: WhatToDoWithUnqualifiedLeadsRoute,
   ConnectionsIdRoute: ConnectionsIdRoute,
+  LoginSplatRoute: LoginSplatRoute,
   LoginSsoCallbackRoute: LoginSsoCallbackRoute,
   RequestsIncomingRoute: RequestsIncomingRoute,
   RequestsSentRoute: RequestsSentRoute,
+  SignInSplatRoute: SignInSplatRoute,
+  SignUpSplatRoute: SignUpSplatRoute,
+  SignupSplatRoute: SignupSplatRoute,
   SignupSsoCallbackRoute: SignupSsoCallbackRoute,
   ConnectionsIndexRoute: ConnectionsIndexRoute,
 }
