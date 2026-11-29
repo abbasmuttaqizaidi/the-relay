@@ -20,17 +20,14 @@ export const Route = createFileRoute("/signup")({
     try {
       const authData = await checkOnboardingStatus();
       if (authData?.isAuthenticated) {
-        if (!authData.hasChosenRole) {
+        if (!authData.hasChosenRole || !authData.userType) {
           throw redirect({ to: "/get-started", replace: true });
         }
-        if (!authData.onboardingCompleted) {
-          if (authData.userType === "business" && !authData.hasBusiness) {
-            throw redirect({ to: "/onboarding", replace: true });
-          }
-          throw redirect({ to: "/insights", replace: true });
+        if (authData.userType === "business" && !authData.hasBusiness) {
+          throw redirect({ to: "/onboarding", replace: true });
         }
         throw redirect({
-          to: authData.business ? "/opportunities" : "/insights",
+          to: authData.hasBusiness ? "/opportunities" : "/insights",
           replace: true,
         });
       }
@@ -292,7 +289,9 @@ export function SignUpPage() {
               routing="path"
               path="/signup"
               signInUrl="/login"
+              forceRedirectUrl={redirectTarget}
               fallbackRedirectUrl={redirectTarget}
+              signInForceRedirectUrl={redirectTarget}
               signInFallbackRedirectUrl={redirectTarget}
               appearance={clerkAppearance}
             />

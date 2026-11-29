@@ -27,6 +27,8 @@ import { CommunityMemberBanner } from "@/components/community/CommunityMemberBan
 import { BusinessAssociationModal } from "@/components/association/BusinessAssociationModal";
 import { SwitchProfileModal } from "@/components/profile/SwitchProfileModal";
 import { useIsSigningOut, isSigningOutActive } from "@/lib/logout";
+import { Loader2 } from "lucide-react";
+import logoUrl from "../../assets/icons/white-transparent-horizontal.png";
 
 function NotFoundComponent() {
   return (
@@ -273,12 +275,62 @@ function AppLayout() {
     }
   }, [isLoaded, isSignedIn, location.pathname, navigate]);
 
+  // Strict Role Selection Lock:
+  // If user is authenticated but profile_type is null, control strictly stays on /get-started!
+  const isUnchosenRole = Boolean(
+    isSignedIn &&
+      !onboardingLoading &&
+      onboardingData &&
+      (!onboardingData.hasChosenRole || !onboardingData.userType)
+  );
+
+  useEffect(() => {
+    if (isUnchosenRole) {
+      const isAllowedRoute =
+        location.pathname === "/get-started" ||
+        location.pathname.startsWith("/auth") ||
+        location.pathname.startsWith("/login") ||
+        location.pathname.startsWith("/signup");
+
+      if (!isAllowedRoute) {
+        navigate({ to: "/get-started", replace: true });
+      }
+    }
+  }, [isUnchosenRole, location.pathname, navigate]);
+
   if (isSigningOut) {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center font-sans">
         <div className="flex flex-col items-center gap-3">
           <div className="animate-spin rounded-full h-8 w-8 border-2 border-slate-200 border-t-slate-900 mx-auto" />
           <p className="text-xs font-mono text-slate-500 uppercase tracking-wider">Signing out...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Intercepting flash screen: If profile_type is null and user is outside /get-started, display clean loading while redirecting
+  if (
+    isUnchosenRole &&
+    location.pathname !== "/get-started" &&
+    !location.pathname.startsWith("/auth") &&
+    !location.pathname.startsWith("/login") &&
+    !location.pathname.startsWith("/signup")
+  ) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center font-sans">
+        <div className="flex flex-col items-center space-y-4">
+          <img
+            src={logoUrl}
+            alt="The Relay"
+            className="h-9 w-auto object-contain mix-blend-multiply opacity-80"
+          />
+          <div className="flex items-center gap-2.5">
+            <Loader2 className="w-4 h-4 animate-spin text-slate-800" />
+            <span className="font-mono text-xs uppercase tracking-widest text-slate-600 font-semibold">
+              Redirecting to workspace setup...
+            </span>
+          </div>
         </div>
       </div>
     );

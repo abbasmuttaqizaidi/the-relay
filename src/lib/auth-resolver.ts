@@ -13,7 +13,8 @@ export interface ResolveAuthTargetOptions {
     onboardingCompleted?: boolean;
     hasBusiness?: boolean;
     business?: any;
-    userType?: string;
+    userType?: string | null;
+    profile_type?: string | null;
   } | null;
   returnUrl?: string | null;
 }
@@ -28,18 +29,20 @@ export function resolveAuthTarget({
   }
 
   // 2. Strict Standard Sign-Up Rule:
-  // If the user has not chosen their operating role yet, they MUST strictly be routed to /get-started.
-  // No returnUrl or alternate type can bypass this step.
-  if (!status.hasChosenRole) {
+  // If the user has not chosen their operating role yet, or profile_type / userType is null:
+  // They MUST strictly be routed to /get-started. No exceptions or returnUrl bypasses!
+  const role =
+    status.profile_type ||
+    status.userType ||
+    (status.hasBusiness || status.business ? "business" : null);
+
+  if (!status.hasChosenRole || !role) {
     return "/get-started";
   }
 
-  // 3. User chose a role, but onboarding is incomplete
-  if (!status.onboardingCompleted) {
-    if (status.userType === "business" && !status.hasBusiness) {
-      return "/onboarding";
-    }
-    return "/insights";
+  // 3. User chose business role, but onboarding / KYB is incomplete
+  if (role === "business" && !status.hasBusiness) {
+    return "/onboarding";
   }
 
   // 4. Onboarded user with valid explicit return URL (e.g. returning to discussion)
@@ -55,10 +58,15 @@ export function resolveAuthTarget({
   }
 
   // 5. Fully onboarded verified business
-  if (status.hasBusiness || status.business) {
+  if (role === "business" || status.hasBusiness || status.business) {
     return "/opportunities";
   }
 
-  // 6. Fully onboarded community contributor
-  return "/insights";
+  // 6. Community contributor
+  if (role === "community_member" || role === "contributor") {
+    return "/insights";
+  }
+
+  // Safe fallback: stay on /get-started if ambiguous
+  return "/get-started";
 }

@@ -16,7 +16,22 @@ describe("Strict Standard Sign-Up Resolver (resolveAuthTarget)", () => {
         hasChosenRole: false,
         onboardingCompleted: false,
         hasBusiness: false,
+        profile_type: null,
+        userType: null,
       },
+    });
+    expect(target).toBe("/get-started");
+  });
+
+  it("strictly routes to /get-started when profile_type is null or unselected", () => {
+    const target = resolveAuthTarget({
+      status: {
+        isAuthenticated: true,
+        hasChosenRole: false,
+        profile_type: null,
+        userType: null,
+      },
+      returnUrl: "/insights",
     });
     expect(target).toBe("/get-started");
   });

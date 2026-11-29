@@ -16,22 +16,21 @@ export const Route = createFileRoute("/get-started")({
         throw redirect({ to: "/login", replace: true });
       }
 
-      // If onboarding is already completed, route directly to the active surface
-      if (status.onboardingCompleted) {
-        throw redirect({
-          to: status.hasBusiness ? "/opportunities" : "/insights",
-          replace: true,
-        });
+      // If user has not chosen a role yet (profile_type is null), strictly stay on /get-started
+      if (!status.hasChosenRole || !status.userType) {
+        return;
       }
 
-      // If user has already chosen a role but left midway through onboarding, route back to finish it
-      if (status.hasChosenRole) {
-        if (status.userType === "business" && !status.hasBusiness) {
+      // If user has already chosen a role, route to their active surface
+      if (status.userType === "business") {
+        if (!status.hasBusiness) {
           throw redirect({ to: "/onboarding", replace: true });
         }
-        if (status.userType === "community_member") {
-          throw redirect({ to: "/insights", replace: true });
-        }
+        throw redirect({ to: "/opportunities", replace: true });
+      }
+
+      if (status.userType === "community_member") {
+        throw redirect({ to: "/insights", replace: true });
       }
     } catch (err) {
       if (err && typeof err === "object" && "to" in err) {
@@ -61,16 +60,20 @@ function GetStartedPage() {
     if (isLoaded && isSignedIn) {
       checkOnboardingStatus()
         .then((status) => {
-          if (status?.onboardingCompleted) {
-            navigate({ to: status.hasBusiness ? "/opportunities" : "/insights", replace: true });
-          } else if (status?.hasChosenRole) {
-            if (status.userType === "business" && !status.hasBusiness) {
+          if (!status?.hasChosenRole || !status?.userType) {
+            // Profile type is null -> strictly lock control to /get-started
+            setIsVerifyingRole(false);
+            return;
+          }
+
+          if (status.userType === "business") {
+            if (!status.hasBusiness) {
               navigate({ to: "/onboarding", replace: true });
-            } else if (status.userType === "community_member") {
-              navigate({ to: "/insights", replace: true });
             } else {
-              setIsVerifyingRole(false);
+              navigate({ to: "/opportunities", replace: true });
             }
+          } else if (status.userType === "community_member") {
+            navigate({ to: "/insights", replace: true });
           } else {
             setIsVerifyingRole(false);
           }
@@ -79,7 +82,7 @@ function GetStartedPage() {
           setIsVerifyingRole(false);
         });
     } else if (isLoaded && !isSignedIn) {
-      setIsVerifyingRole(false);
+      navigate({ to: "/login", replace: true });
     }
   }, [isLoaded, isSignedIn, navigate]);
 

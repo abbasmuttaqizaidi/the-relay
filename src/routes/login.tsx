@@ -20,17 +20,14 @@ export const Route = createFileRoute("/login")({
     try {
       const authData = await checkOnboardingStatus();
       if (authData?.isAuthenticated) {
-        if (!authData.hasChosenRole) {
+        if (!authData.hasChosenRole || !authData.userType) {
           throw redirect({ to: "/get-started", replace: true });
         }
-        if (!authData.onboardingCompleted) {
-          if (authData.userType === "business" && !authData.hasBusiness) {
-            throw redirect({ to: "/onboarding", replace: true });
-          }
-          throw redirect({ to: "/insights", replace: true });
+        if (authData.userType === "business" && !authData.hasBusiness) {
+          throw redirect({ to: "/onboarding", replace: true });
         }
         throw redirect({
-          to: authData.business ? "/opportunities" : "/insights",
+          to: authData.hasBusiness ? "/opportunities" : "/insights",
           replace: true,
         });
       }

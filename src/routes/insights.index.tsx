@@ -428,6 +428,13 @@ export function InsightsIndexPage() {
   });
   const currentUserBusiness = (onboardingData?.business as Business) || null;
 
+  // Strict role guard: if user is signed in but has not chosen role, locked to /get-started
+  useEffect(() => {
+    if (isLoaded && isSignedIn && onboardingData && (!onboardingData.hasChosenRole || !onboardingData.userType)) {
+      navigate({ to: "/get-started", replace: true });
+    }
+  }, [isLoaded, isSignedIn, onboardingData, navigate]);
+
   const { data: communityProfile } = useQuery({
     queryKey: ["community-profile", userId],
     queryFn: async () => {

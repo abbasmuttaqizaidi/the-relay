@@ -88,6 +88,10 @@ export const checkOnboardingStatus = createServerFn({ method: "GET" })
           hasBusiness: false,
           dbUserExists: false,
           legalAckAccepted,
+          userType: null,
+          profile_type: null,
+          hasChosenRole: false,
+          onboardingCompleted: false,
         };
       }
 
@@ -180,25 +184,25 @@ export const checkOnboardingStatus = createServerFn({ method: "GET" })
       // A user has explicitly chosen a role if:
       // 1. They already own a registered business in the DB
       // 2. They explicitly chose a role via /get-started (persisted in Clerk metadata)
-      // 3. Or they are already an active community member with an established name/handle
       const hasChosenRole = Boolean(
         hasBusiness ||
         clerkMeta.role_selected === true ||
-        (clerkMeta.account_type && typeof clerkMeta.account_type === "string") ||
-        (dbUser && (dbUser.type === "community_member" || dbUser.type === "associate") && Boolean(dbUser.handle || dbUser.name))
+        (typeof clerkMeta.account_type === "string" && clerkMeta.account_type.length > 0) ||
+        (typeof clerkMeta.profile_type === "string" && clerkMeta.profile_type.length > 0)
       );
 
-      const userType =
-        (clerkMeta.account_type as string) ||
-        (hasBusiness ? "business" : dbUser?.type === "community_member" ? "community_member" : "business");
+      // If role has not been chosen yet, userType / profile_type MUST STRICTLY be null!
+      const userType: "business" | "community_member" | null = hasChosenRole
+        ? ((clerkMeta.profile_type || clerkMeta.account_type || (hasBusiness ? "business" : dbUser?.type === "community_member" ? "community_member" : "business")) as any)
+        : null;
 
       let onboardingCompleted = false;
-      if (hasBusiness) {
-        onboardingCompleted = true;
-      } else if (clerkMeta.onboarding_completed === true) {
-        onboardingCompleted = true;
-      } else if (userType === "community_member" && Boolean(dbUser?.handle || dbUser?.name)) {
-        onboardingCompleted = true;
+      if (hasChosenRole && userType) {
+        if (userType === "business") {
+          onboardingCompleted = hasBusiness;
+        } else if (userType === "community_member") {
+          onboardingCompleted = clerkMeta.onboarding_completed === true;
+        }
       }
 
       return {
@@ -207,6 +211,7 @@ export const checkOnboardingStatus = createServerFn({ method: "GET" })
         dbUserExists: true,
         business,
         userType,
+        profile_type: userType,
         hasChosenRole,
         onboardingCompleted,
         legalAckAccepted,
@@ -222,6 +227,10 @@ export const checkOnboardingStatus = createServerFn({ method: "GET" })
         hasBusiness: false,
         dbUserExists: false,
         legalAckAccepted: false,
+        userType: null,
+        profile_type: null,
+        hasChosenRole: false,
+        onboardingCompleted: false,
         error: error instanceof Error ? error.message : "Unauthorized Check",
       };
     }

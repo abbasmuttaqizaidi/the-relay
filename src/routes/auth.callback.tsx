@@ -59,7 +59,7 @@ function AuthCallbackPage() {
         });
       } catch (err) {
         console.error("[AuthCallback] Error resolving destination:", err);
-        navigate({ to: "/insights", replace: true });
+        navigate({ to: "/get-started", replace: true });
       }
     }
 

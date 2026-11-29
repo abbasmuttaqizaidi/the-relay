@@ -1,4 +1,7 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useAuth } from "@clerk/tanstack-react-start";
+import { checkOnboardingStatus } from "@/functions/checkOnboardingStatus";
+import { resolveAuthTarget } from "@/lib/auth-resolver";
 import { useState, useEffect, useRef } from "react";
 import {
   ArrowRight,
@@ -130,6 +133,38 @@ const SCENARIOS_DATA = [
 ];
 
 export function LandingPage() {
+  const { isSignedIn, isLoaded } = useAuth();
+  const navigate = useNavigate();
+
+  // Root Dispatcher:
+  // If an authenticated user arrives at "/", route them according to their verified role.
+  // If role is not selected (profile_type is null), strictly send them to /get-started.
+  useEffect(() => {
+    if (isLoaded && isSignedIn) {
+      checkOnboardingStatus()
+        .then((status) => {
+          let returnUrl: string | null = null;
+          try {
+            returnUrl = sessionStorage.getItem("relay_auth_return_url");
+            if (returnUrl) sessionStorage.removeItem("relay_auth_return_url");
+          } catch (_) {}
+
+          const target = resolveAuthTarget({ status, returnUrl });
+          if (target !== "/") {
+            const [path, hash] = target.split("#");
+            navigate({
+              to: path as any,
+              hash: hash ? `#${hash}` : undefined,
+              replace: true,
+            });
+          }
+        })
+        .catch(() => {
+          navigate({ to: "/get-started", replace: true });
+        });
+    }
+  }, [isLoaded, isSignedIn, navigate]);
+
   const [medianResponse, setMedianResponse] = useState(() => getDynamicMedianResponseTime());
   const [selectedNeed, setSelectedNeed] = useState<string>("Hiring");
   const [expandedMobileEngine, setExpandedMobileEngine] = useState<"exchange" | "discover" | null>(null);
