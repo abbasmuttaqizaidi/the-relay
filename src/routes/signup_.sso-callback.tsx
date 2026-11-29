@@ -21,21 +21,21 @@ function SignUpSSOCallbackPage() {
   }, []);
 
   return (
-    <div className="min-h-[calc(100dvh-4rem)] w-full bg-white flex flex-col items-center justify-center p-6 text-slate-800">
-      <div className="flex flex-col items-center space-y-4">
+    <div className="min-h-screen w-full bg-[#F8FAFC] flex flex-col items-center justify-center p-6 text-slate-800 font-sans selection:bg-slate-900 selection:text-white">
+      <div className="flex flex-col items-center space-y-4 max-w-sm text-center">
         <img
           src={logoUrl}
           alt="The Relay"
-          className="h-10 w-auto object-contain mix-blend-multiply"
+          className="h-10 w-auto object-contain mix-blend-multiply opacity-90"
         />
         <div className="flex items-center gap-2.5">
           <Loader2 className="w-4 h-4 animate-spin text-orange-600" />
-          <span className="font-mono text-xs uppercase tracking-widest text-slate-600 font-semibold">
+          <span className="font-mono text-xs uppercase tracking-widest text-slate-700 font-semibold">
             Completing Google Authentication...
           </span>
         </div>
         <p className="font-mono text-[10px] text-slate-400 uppercase tracking-widest">
-          Please wait while we establish your secure session...
+          Establishing confidential operator session...
         </p>
       </div>
       <AuthenticateWithRedirectCallback

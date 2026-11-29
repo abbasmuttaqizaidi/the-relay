@@ -18,7 +18,7 @@ export const Route = createFileRoute("/get-started")({
 
       // If user has not chosen a role yet (profile_type is null), strictly stay on /get-started
       if (!status.hasChosenRole || !status.userType) {
-        return;
+        return { status };
       }
 
       // If user has already chosen a role, route to their active surface
@@ -32,10 +32,13 @@ export const Route = createFileRoute("/get-started")({
       if (status.userType === "community_member") {
         throw redirect({ to: "/insights", replace: true });
       }
+
+      return { status };
     } catch (err) {
       if (err && typeof err === "object" && "to" in err) {
         throw err;
       }
+      return { status: null };
     }
   },
   head: () => ({
@@ -53,16 +56,14 @@ function GetStartedPage() {
   const navigate = useNavigate();
   const [selectedRole, setSelectedRole] = useState<"business" | "community_member" | null>(null);
   const [loading, setLoading] = useState(false);
-  const [isVerifyingRole, setIsVerifyingRole] = useState(true);
 
-  // Client-side verification guard
+  // Background verification guard: keeps route secure without blocking card render
   useEffect(() => {
     if (isLoaded && isSignedIn) {
       checkOnboardingStatus()
         .then((status) => {
           if (!status?.hasChosenRole || !status?.userType) {
-            // Profile type is null -> strictly lock control to /get-started
-            setIsVerifyingRole(false);
+            // Role is strictly unchosen: stay on /get-started
             return;
           }
 
@@ -74,13 +75,9 @@ function GetStartedPage() {
             }
           } else if (status.userType === "community_member") {
             navigate({ to: "/insights", replace: true });
-          } else {
-            setIsVerifyingRole(false);
           }
         })
-        .catch(() => {
-          setIsVerifyingRole(false);
-        });
+        .catch(() => {});
     } else if (isLoaded && !isSignedIn) {
       navigate({ to: "/login", replace: true });
     }
@@ -113,19 +110,19 @@ function GetStartedPage() {
     }
   };
 
-  if (!isLoaded || !isSignedIn || isVerifyingRole) {
+  if (!isLoaded || !isSignedIn) {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-6 font-sans">
         <div className="flex flex-col items-center space-y-4">
           <img
             src={logoUrl}
             alt="The Relay"
-            className="h-9 w-auto object-contain mix-blend-multiply opacity-80"
+            className="h-10 w-auto object-contain mix-blend-multiply opacity-90"
           />
           <div className="flex items-center gap-2.5">
             <Loader2 className="w-4 h-4 animate-spin text-orange-600" />
-            <span className="font-mono text-xs uppercase tracking-widest text-slate-600 font-semibold">
-              Verifying account profile...
+            <span className="font-mono text-xs uppercase tracking-widest text-slate-700 font-semibold">
+              Preparing account workspace...
             </span>
           </div>
         </div>
