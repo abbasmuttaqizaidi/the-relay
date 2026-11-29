@@ -230,8 +230,24 @@ function AppLayout() {
       ? cachedAccountMode === "community_member"
       : resolvedIsCommunityMember;
 
+  const isVerifiedBusinessOperator = Boolean(
+    hasBusiness && onboardingData?.onboardingCompleted
+  );
+
+  const isFullBleedAuthRoute =
+    location.pathname === "/get-started" ||
+    location.pathname === "/onboarding" ||
+    location.pathname.startsWith("/signup") ||
+    location.pathname.startsWith("/login") ||
+    location.pathname.startsWith("/sign-up") ||
+    location.pathname.startsWith("/sign-in");
+
   const showSidebar = Boolean(
-    isSignedIn && !isCommunityMember
+    isSignedIn &&
+      !isAuthResolving &&
+      isVerifiedBusinessOperator &&
+      !isCommunityMember &&
+      !isFullBleedAuthRoute
   );
 
   useEffect(() => {

@@ -17,7 +17,7 @@ export const Route = createFileRoute("/login_/sso-callback")({
 
 function LoginSSOCallbackPage() {
   const target = useMemo(() => {
-    if (typeof window === "undefined") return "/opportunities";
+    if (typeof window === "undefined") return "/get-started";
     try {
       const params = new URLSearchParams(window.location.search);
       const fromSearch =
@@ -32,7 +32,7 @@ function LoginSSOCallbackPage() {
       const pendingContributor = sessionStorage.getItem("relay_pending_contributor_onboarding");
       if (pendingContributor) return "/profile";
     } catch {}
-    return "/opportunities";
+    return "/get-started";
   }, []);
 
   return (

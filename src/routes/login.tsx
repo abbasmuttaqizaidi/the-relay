@@ -200,7 +200,7 @@ export function SignInPage() {
               </div>
               <span className="font-mono text-[9px] text-slate-400 uppercase tracking-widest animate-pulse">
                 {isSignedIn
-                  ? "Redirecting to opportunities feed..."
+                  ? "Redirecting to your workspace..."
                   : "Verifying credentials with Google..."}
               </span>
             </div>
@@ -255,8 +255,8 @@ export function SignInPage() {
               path="/login"
               signUpUrl="/signup"
               forceRedirectUrl={explicitRedirect}
-              fallbackRedirectUrl={explicitRedirect || "/opportunities"}
-              signUpFallbackRedirectUrl={explicitRedirect || "/opportunities"}
+              fallbackRedirectUrl={explicitRedirect || "/get-started"}
+              signUpFallbackRedirectUrl={explicitRedirect || "/get-started"}
               appearance={clerkAppearance}
             />
           </div>

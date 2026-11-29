@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, redirect } from "@tanstack/react-router";
 import { useEffect, useState, useRef, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@clerk/tanstack-react-start";
@@ -167,6 +167,30 @@ const myRelaySearchSchema = z.object({
 
 export const Route = createFileRoute("/my-relay")({
   validateSearch: zodValidator(myRelaySearchSchema),
+  beforeLoad: async () => {
+    try {
+      const authData = await checkOnboardingStatus();
+      if (!authData?.isAuthenticated) {
+        throw redirect({ to: "/login", replace: true });
+      }
+      if (!authData.hasChosenRole) {
+        throw redirect({ to: "/get-started", replace: true });
+      }
+      if (!authData.onboardingCompleted || (authData.userType === "business" && !authData.hasBusiness)) {
+        if (authData.userType === "business" && !authData.hasBusiness) {
+          throw redirect({ to: "/onboarding", replace: true });
+        }
+        throw redirect({ to: "/insights", replace: true });
+      }
+      if (authData.userType === "community_member" || !authData.hasBusiness) {
+        throw redirect({ to: "/insights", replace: true });
+      }
+    } catch (err) {
+      if (err && typeof err === "object" && "to" in err) {
+        throw err;
+      }
+    }
+  },
   head: () => ({
     meta: [
       { title: "My Relay — The Relay" },

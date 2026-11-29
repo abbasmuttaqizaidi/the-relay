@@ -237,6 +237,26 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
       ? cachedAccountMode === "community_member"
       : resolvedIsCommunityMember;
 
+  const isVerifiedBusinessOperator = Boolean(
+    hasBusiness && onboardingData?.onboardingCompleted
+  );
+
+  const isFullBleedAuthRoute =
+    currentPath === "/get-started" ||
+    currentPath === "/onboarding" ||
+    currentPath.startsWith("/signup") ||
+    currentPath.startsWith("/login") ||
+    currentPath.startsWith("/sign-up") ||
+    currentPath.startsWith("/sign-in");
+
+  const showSidebar = Boolean(
+    isSignedIn &&
+      !isAuthResolving &&
+      isVerifiedBusinessOperator &&
+      !isCommunityMember &&
+      !isFullBleedAuthRoute
+  );
+
   useEffect(() => {
     if (isLoaded && isSignedIn && !loadingOnboarding && !loadingCommunity) {
       const mode = hasBusiness ? "business" : resolvedIsCommunityMember ? "community_member" : "business";
@@ -1516,33 +1536,44 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
       {/* ═════════════════════════════════════════════════════════════════════
           1. DESKTOP LEFT SIDEBAR (fixed left-0 top-0 w-60)
           ═════════════════════════════════════════════════════════════════════ */}
-      <aside className="fixed left-0 top-0 h-full w-60 bg-white shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-50 flex flex-col justify-between select-none hidden md:flex border-r border-slate-200/80">
-        {sidebarContent}
-      </aside>
+      {showSidebar && (
+        <aside className="fixed left-0 top-0 h-full w-60 bg-white shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-50 flex flex-col justify-between select-none hidden md:flex border-r border-slate-200/80">
+          {sidebarContent}
+        </aside>
+      )}
 
       {/* ═════════════════════════════════════════════════════════════════════
           2. TOP HEADER BAR (Desktop fixed top-0 left-60 right-0 h-16)
           ═════════════════════════════════════════════════════════════════════ */}
-      <header className="fixed top-0 left-0 right-0 md:left-60 h-16 bg-white/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 flex items-center justify-between px-4 sm:px-6 border-b border-slate-200/80">
+      <header className={`fixed top-0 left-0 right-0 ${showSidebar ? "md:left-60" : ""} h-16 bg-white/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 flex items-center justify-between px-4 sm:px-6 border-b border-slate-200/80`}>
         {/* Left: Mobile Drawer Trigger + Breadcrumb + Search */}
         <div className="flex items-center gap-3 sm:gap-4 flex-1 max-w-xl">
-          {/* Mobile Menu Trigger */}
-          <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-            <SheetTrigger asChild>
-              <button
-                type="button"
-                className="p-2 rounded-md hover:bg-slate-100 text-slate-700 md:hidden cursor-pointer focus:outline-none focus:ring-2 focus:ring-slate-400"
-                aria-label="Open Navigation Sidebar"
-              >
-                <Menu className="w-5 h-5" />
-              </button>
-            </SheetTrigger>
-            <SheetContent side="left" className="w-72 sm:w-60 p-0 flex flex-col z-[100] h-full">
-              <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
-              <SheetDescription className="sr-only">Mobile Navigation Drawer</SheetDescription>
-              {sidebarContent}
-            </SheetContent>
-          </Sheet>
+          {showSidebar ? (
+            <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+              <SheetTrigger asChild>
+                <button
+                  type="button"
+                  className="p-2 rounded-md hover:bg-slate-100 text-slate-700 md:hidden cursor-pointer focus:outline-none focus:ring-2 focus:ring-slate-400"
+                  aria-label="Open Navigation Sidebar"
+                >
+                  <Menu className="w-5 h-5" />
+                </button>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-72 sm:w-60 p-0 flex flex-col z-[100] h-full">
+                <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
+                <SheetDescription className="sr-only">Mobile Navigation Drawer</SheetDescription>
+                {sidebarContent}
+              </SheetContent>
+            </Sheet>
+          ) : (
+            <Link to="/" className="flex items-center group shrink-0">
+              <img
+                src={logoUrl}
+                alt="The Relay Logo"
+                className="h-8 w-auto object-contain mix-blend-multiply"
+              />
+            </Link>
+          )}
 
           {/* Breadcrumb Indicator */}
           <div className="hidden sm:flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-950 font-bold shrink-0">
