@@ -39,8 +39,10 @@ export const createBusiness = createServerFn({ method: "POST" })
     const { serverCache } = await import("../lib/server-cache");
     if (user.clerk_user_id) {
       serverCache.delete(`user:clerk:${user.clerk_user_id}`);
+      serverCache.delete(`onboarding:status:${user.clerk_user_id}`);
     }
     serverCache.delete(`user:${user.id}`);
+    serverCache.delete(`business:owner-email-fallback:${user.id}`);
 
     if (user.clerk_user_id) {
       try {
@@ -51,6 +53,7 @@ export const createBusiness = createServerFn({ method: "POST" })
           profile_type: "business",
           onboarding_completed: true,
         });
+        serverCache.delete(`onboarding:status:${user.clerk_user_id}`);
       } catch (metaErr) {
         console.error("[createBusiness] Failed to update Clerk metadata:", metaErr);
       }

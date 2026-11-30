@@ -130,7 +130,7 @@ export function parseNotificationToExchangeActivity(
 }
 
 import { createClient } from "@supabase/supabase-js";
-import { getSupabaseClientConfig } from "@/functions/getSupabaseClientConfig";
+import { getCachedSupabaseClientConfig } from "@/lib/supabase-config";
 import { getNotifications } from "@/functions/getNotifications";
 import { executiveToast } from "./toast-notification";
 
@@ -193,10 +193,11 @@ export function GlobalExchangeActivityModal() {
 
     const setupGlobalNotificationsRealtime = async () => {
       try {
-        const config = await getSupabaseClientConfig();
+        const [config, res] = await Promise.all([
+          getCachedSupabaseClientConfig(),
+          getNotifications(),
+        ]);
         if (!config.supabaseUrl || !config.supabaseAnonKey) return;
-
-        const res = await getNotifications();
         if (!res || !res.userId || !isMounted) return;
 
         const currentUserId = res.userId;
@@ -232,9 +233,9 @@ export function GlobalExchangeActivityModal() {
           )
           .subscribe();
 
-        // 3. Fallback sync poll (every 4 seconds) to guarantee delivery throughout the app
+        // 3. Fallback sync poll (45s foreground only) alongside Supabase Realtime
         intervalId = setInterval(async () => {
-          if (!isMounted) return;
+          if (!isMounted || (typeof document !== "undefined" && document.hidden)) return;
           try {
             const freshRes = await getNotifications();
             if (freshRes?.notifications && Array.isArray(freshRes.notifications)) {
@@ -246,7 +247,7 @@ export function GlobalExchangeActivityModal() {
               }
             }
           } catch (_) {}
-        }, 4000);
+        }, 45000);
       } catch (err) {
         console.error("Failed to setup global notifications realtime:", err);
       }

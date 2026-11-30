@@ -24,10 +24,14 @@ export const deleteAdminInsightItem = createServerFn({ method: "POST" })
       await prisma.question.delete({
         where: { id: data.id },
       });
+      const { QuestionService } = await import("../services/question.service");
+      QuestionService.invalidateCaches();
     } else {
       await prisma.knowledgeInsight.delete({
         where: { id: data.id },
       });
+      const { KnowledgeService } = await import("../services/knowledge.service");
+      KnowledgeService.invalidateCaches();
     }
 
     return { success: true };

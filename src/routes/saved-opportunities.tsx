@@ -192,6 +192,7 @@ function SavedOpportunitiesPage() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["saved-opportunities-list", userId] });
+      queryClient.invalidateQueries({ queryKey: ["saved-opportunities-count", userId] });
     },
   });
 

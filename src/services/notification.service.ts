@@ -1,5 +1,6 @@
 import { prisma } from "../db/prisma.server";
 import { Notification, CreateNotificationDTO } from "../types";
+import { serverCache } from "../lib/server-cache";
 
 export class NotificationService {
   /**
@@ -15,6 +16,8 @@ export class NotificationService {
           is_read: false,
         },
       });
+
+      serverCache.delete(`notifications:user:${dto.user_id}`);
 
       return {
         id: notification.id,
@@ -40,6 +43,8 @@ export class NotificationService {
         data: { is_read: true },
       });
 
+      serverCache.delete(`notifications:user:${notification.user_id}`);
+
       return {
         id: notification.id,
         user_id: notification.user_id,
@@ -59,19 +64,21 @@ export class NotificationService {
    */
   static async listNotificationsForUser(userId: string): Promise<Notification[]> {
     try {
-      const notifications = await prisma.notification.findMany({
-        where: { user_id: userId },
-        orderBy: { created_at: "desc" },
-      });
+      return await serverCache.getOrSet(`notifications:user:${userId}`, 15, async () => {
+        const notifications = await prisma.notification.findMany({
+          where: { user_id: userId },
+          orderBy: { created_at: "desc" },
+        });
 
-      return notifications.map((n) => ({
-        id: n.id,
-        user_id: n.user_id,
-        title: n.title,
-        description: n.description,
-        is_read: n.is_read,
-        created_at: n.created_at.toISOString(),
-      }));
+        return notifications.map((n) => ({
+          id: n.id,
+          user_id: n.user_id,
+          title: n.title,
+          description: n.description,
+          is_read: n.is_read,
+          created_at: n.created_at.toISOString(),
+        }));
+      });
     } catch (error: any) {
       console.error("[NotificationService.listNotificationsForUser] Error:", error);
       throw new Error(`Failed to list notifications: ${error.message || error}`);

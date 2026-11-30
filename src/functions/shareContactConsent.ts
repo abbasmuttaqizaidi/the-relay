@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getAuthenticatedUser } from "../lib/auth.server";
 import { BusinessService } from "../services/business.service";
 import { ExchangeService } from "../services/exchange.service";
+import { InterestService } from "../services/interest.service";
 import { shareContactConsentSchema, requestContactExchangeSchema } from "../validators";
 
 export const requestContactExchange = createServerFn({ method: "POST" })
@@ -12,12 +13,14 @@ export const requestContactExchange = createServerFn({ method: "POST" })
     if (!business) {
       throw new Error("You must register a business profile first.");
     }
-    return await ExchangeService.requestContactExchange(
+    const result = await ExchangeService.requestContactExchange(
       data.interest_id,
       business.id,
       data.field,
       data.value
     );
+    InterestService.invalidateCaches();
+    return result;
   });
 
 export const shareContactConsent = createServerFn({ method: "POST" })
@@ -28,5 +31,7 @@ export const shareContactConsent = createServerFn({ method: "POST" })
     if (!business) {
       throw new Error("You must register a business profile first.");
     }
-    return await ExchangeService.shareContactConsent(data.interest_id, business.id, data.fields);
+    const result = await ExchangeService.shareContactConsent(data.interest_id, business.id, data.fields);
+    InterestService.invalidateCaches();
+    return result;
   });

@@ -5,6 +5,7 @@ import {
   UpdatePerspectiveDTO,
 } from "../types";
 import { NotificationService } from "./notification.service";
+import { serverCache } from "../lib/server-cache";
 
 const SAFE_BUSINESS_SELECT = {
   id: true,
@@ -130,6 +131,7 @@ export class PerspectiveService {
         console.warn("[PerspectiveService.createPerspective] Failed to log activity:", logErr);
       }
 
+      serverCache.deleteByPrefix("questions:");
       return PerspectiveService.mapPerspectiveModel(perspective);
     } catch (error: any) {
       console.error("[PerspectiveService.createPerspective] Error:", error);
@@ -212,6 +214,7 @@ export class PerspectiveService {
         console.warn("[PerspectiveService.updatePerspective] Failed to log activity:", logErr);
       }
 
+      serverCache.deleteByPrefix("questions:");
       return PerspectiveService.mapPerspectiveModel(updated);
     } catch (error: any) {
       console.error("[PerspectiveService.updatePerspective] Error:", error);
@@ -254,6 +257,7 @@ export class PerspectiveService {
         console.warn("[PerspectiveService.deletePerspective] Failed to log activity:", logErr);
       }
 
+      serverCache.deleteByPrefix("questions:");
       return true;
     } catch (error: any) {
       console.error("[PerspectiveService.deletePerspective] Error:", error);

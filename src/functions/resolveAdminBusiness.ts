@@ -87,6 +87,8 @@ export async function resolveAdminBusiness(params: ResolveAdminBusinessInput) {
       // Ignored if member creation is non-essential
     }
 
+    const { BusinessService } = await import("../services/business.service");
+    BusinessService.invalidateBusinessCache(newBiz.id, ownerUser.id);
     return newBiz;
   }
 

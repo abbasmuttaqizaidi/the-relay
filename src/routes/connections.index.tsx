@@ -48,26 +48,28 @@ function ExchangeHubListingPage() {
 
   // Inbound requests (pitches on listings user posted)
   const { data: incomingReqs = [], isLoading: loadingIncoming } = useQuery({
-    queryKey: ["incoming-requests"],
+    queryKey: ["incoming-requests", userId],
     queryFn: async () => {
       const d = await getIncomingRequests();
       return (d || []).map((r: any) => ({ ...r, direction: "inbound" as const }));
     },
     enabled: !!isSignedIn && isLoaded,
-    staleTime: 5000,
-    refetchInterval: 6000,
+    staleTime: 1000 * 15,
+    refetchInterval: 1000 * 30,
+    refetchIntervalInBackground: false,
   });
 
   // Outbound requests (pitches sent by user to other listings)
   const { data: sentReqs = [], isLoading: loadingSent } = useQuery({
-    queryKey: ["sent-requests"],
+    queryKey: ["sent-requests", userId],
     queryFn: async () => {
       const d = await getSentRequests();
       return (d || []).map((r: any) => ({ ...r, direction: "outbound" as const }));
     },
     enabled: !!isSignedIn && isLoaded,
-    staleTime: 5000,
-    refetchInterval: 6000,
+    staleTime: 1000 * 15,
+    refetchInterval: 1000 * 30,
+    refetchIntervalInBackground: false,
   });
 
   // Authentication & Onboarding Guards

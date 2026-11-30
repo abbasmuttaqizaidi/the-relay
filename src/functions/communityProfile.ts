@@ -1,29 +1,39 @@
 import { createServerFn } from "@tanstack/react-start";
-import { auth, clerkClient } from "@clerk/tanstack-react-start/server";
+import { auth } from "@clerk/tanstack-react-start/server";
 import { UserService } from "../services/user.service";
 import { updateCommunityProfileSchema, setUserTypeSchema } from "../validators";
 import { prisma } from "../db/prisma.server";
 import { serverCache } from "../lib/server-cache";
-import { updateClerkPublicMetadata } from "../lib/clerk-metadata.server";
+import {
+  getClerkUserSnapshot,
+  updateClerkPublicMetadata,
+} from "../lib/clerk-metadata.server";
 import { User } from "../types";
 
 async function resolveOrCreateUser(userId: string): Promise<User | null> {
   let user = await UserService.getUserByClerkId(userId);
   if (user) {
-    if (!user.name) {
+    if (!user.name && !serverCache.has(`user:clerk-name-checked:${userId}`)) {
       try {
-        const client = clerkClient();
-        const clerkUser = await client.users.getUser(userId);
-        const name = [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ") || clerkUser.username || null;
+        const clerkUser = await getClerkUserSnapshot(userId);
+        const name = clerkUser
+          ? [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ") ||
+            clerkUser.username ||
+            null
+          : null;
         if (name) {
-          const emailPrefix = (user.email?.split("@")[0] || "").toLowerCase().replace(/[^a-z0-9._-]/g, "") || "contributor";
-          const genHandle = user.handle || (clerkUser.username ? `@${clerkUser.username}` : `@${emailPrefix}`);
+          const emailPrefix =
+            (user.email?.split("@")[0] || "").toLowerCase().replace(/[^a-z0-9._-]/g, "") ||
+            "contributor";
+          const genHandle =
+            user.handle ||
+            (clerkUser?.username ? `@${clerkUser.username}` : `@${emailPrefix}`);
           const updated = await prisma.user.update({
             where: { id: user.id },
             data: {
               name: user.name || name,
               handle: user.handle || genHandle,
-              avatar_url: user.avatar_url || clerkUser.imageUrl || null,
+              avatar_url: user.avatar_url || clerkUser?.imageUrl || null,
               avatar_type: "photo",
             },
           });
@@ -31,23 +41,25 @@ async function resolveOrCreateUser(userId: string): Promise<User | null> {
           user.handle = updated.handle;
           user.avatar_url = updated.avatar_url;
           user.avatar_type = "photo";
-          serverCache.delete(`user:clerk:${userId}`);
           serverCache.set(`user:clerk:${userId}`, user, 300);
         }
+        serverCache.set(`user:clerk-name-checked:${userId}`, true, 300);
       } catch (_) {}
     }
     return user;
   }
 
   try {
-    const client = clerkClient();
-    const clerkUser = await client.users.getUser(userId);
-    const email =
-      clerkUser.emailAddresses.find((e: any) => e.id === clerkUser.primaryEmailAddressId)?.emailAddress ||
-      clerkUser.emailAddresses[0]?.emailAddress ||
+    const clerkUser = await getClerkUserSnapshot(userId);
+    if (!clerkUser) return null;
+    const email = clerkUser.email || null;
+    const name =
+      [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ") ||
+      clerkUser.username ||
       null;
-    const name = [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ") || clerkUser.username || null;
-    const emailPrefix = (email?.split("@")[0] || "").toLowerCase().replace(/[^a-z0-9._-]/g, "") || "contributor";
+    const emailPrefix =
+      (email?.split("@")[0] || "").toLowerCase().replace(/[^a-z0-9._-]/g, "") ||
+      "contributor";
     const genHandle = clerkUser.username ? `@${clerkUser.username}` : `@${emailPrefix}`;
     const photoUrl = clerkUser.imageUrl || null;
 
@@ -174,6 +186,7 @@ export const saveCommunityProfile = createServerFn({ method: "POST" })
       console.error("[saveCommunityProfile] Failed to update Clerk metadata:", metaErr);
     }
 
+    serverCache.delete(`onboarding:status:${authSession.userId}`);
     return updated;
   });
 
@@ -199,5 +212,6 @@ export const setUserAccountType = createServerFn({ method: "POST" })
       onboarding_completed: false,
     });
 
+    serverCache.delete(`onboarding:status:${authSession.userId}`);
     return updatedUser;
   });

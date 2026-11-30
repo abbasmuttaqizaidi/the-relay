@@ -91,6 +91,9 @@ export const createAdminQuestion = createServerFn({ method: "POST" })
       console.warn("[createAdminQuestion] IndexNow notification failed:", err);
     });
 
+    const { QuestionService } = await import("../services/question.service");
+    QuestionService.invalidateCaches();
+
     return {
       success: true,
       question: {

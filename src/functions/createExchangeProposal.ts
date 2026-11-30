@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getAuthenticatedUser } from "../lib/auth.server";
 import { BusinessService } from "../services/business.service";
 import { ExchangeService } from "../services/exchange.service";
+import { InterestService } from "../services/interest.service";
 import { createProposalSchema } from "../validators";
 
 export const createExchangeProposal = createServerFn({ method: "POST" })
@@ -12,7 +13,7 @@ export const createExchangeProposal = createServerFn({ method: "POST" })
     if (!business) {
       throw new Error("You must register a business profile first.");
     }
-    return await ExchangeService.createProposal({
+    const result = await ExchangeService.createProposal({
       interest_id: data.interest_id,
       proposing_business_id: business.id,
       exchange_type: data.exchange_type,
@@ -23,4 +24,6 @@ export const createExchangeProposal = createServerFn({ method: "POST" })
       additional_terms: data.additional_terms,
       highlighted_terms: data.highlighted_terms,
     });
+    InterestService.invalidateCaches();
+    return result;
   });

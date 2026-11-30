@@ -8,6 +8,7 @@ import {
 import { submitToIndexNow } from "../lib/indexnow.server";
 import { SITE_URL } from "../lib/seo";
 import { generateUniqueQuestionSlug, isUUID } from "../lib/slug";
+import { serverCache } from "../lib/server-cache";
 
 const SAFE_BUSINESS_SELECT = {
   id: true,
@@ -25,6 +26,11 @@ const SAFE_BUSINESS_SELECT = {
 };
 
 export class QuestionService {
+  static invalidateCaches(): void {
+    serverCache.deleteByPrefix("questions:list:");
+    serverCache.deleteByPrefix("questions:item:");
+  }
+
   /**
    * Creates a new business question.
    * Only approved businesses can post questions.
@@ -91,6 +97,7 @@ export class QuestionService {
         console.warn("[QuestionService.createQuestion] IndexNow notification failed:", err);
       });
 
+      QuestionService.invalidateCaches();
       return QuestionService.mapQuestionModel(question);
     } catch (error: any) {
       console.error("[QuestionService.createQuestion] Error:", error);
@@ -103,102 +110,116 @@ export class QuestionService {
    * Questions are always sorted newest first.
    */
   static async getQuestions(filters?: ListQuestionsFilters): Promise<Question[]> {
-    try {
-      const where: any = {};
+    const cacheKey = `questions:list:${JSON.stringify({
+      topic: filters?.topic || "All",
+      industry: filters?.industry || "All",
+      status: filters?.status || "all",
+      search: filters?.search?.trim() || "",
+      sortBy: filters?.sortBy || "newest",
+      limit: filters?.limit ?? 50,
+      offset: filters?.offset ?? 0,
+    })}`;
 
-      if (filters?.topic && filters.topic !== "All") {
-        where.topic = filters.topic;
-      }
+    return await serverCache.getOrSet(cacheKey, 30, async () => {
+      try {
+        const where: any = {};
 
-      if (filters?.status) {
-        where.status = filters.status;
-      }
+        if (filters?.topic && filters.topic !== "All") {
+          where.topic = filters.topic;
+        }
 
-      if (filters?.industry && filters.industry !== "All") {
-        where.business = {
-          industry: {
-            contains: filters.industry,
-            mode: "insensitive",
+        if (filters?.status) {
+          where.status = filters.status;
+        }
+
+        if (filters?.industry && filters.industry !== "All") {
+          where.business = {
+            industry: {
+              contains: filters.industry,
+              mode: "insensitive",
+            },
+          };
+        }
+
+        if (filters?.search && filters.search.trim()) {
+          const query = filters.search.trim();
+          where.OR = [
+            { title: { contains: query, mode: "insensitive" } },
+            { description: { contains: query, mode: "insensitive" } },
+          ];
+        }
+
+        const orderBy =
+          filters?.sortBy === "perspectives"
+            ? [
+                { perspectives: { _count: "desc" as const } },
+                { created_at: "desc" as const },
+              ]
+            : { created_at: "desc" as const };
+
+        const questions = await prisma.question.findMany({
+          where,
+          orderBy,
+          take: filters?.limit ?? 50,
+          skip: filters?.offset ?? 0,
+          include: {
+            business: {
+              select: SAFE_BUSINESS_SELECT,
+            },
+            _count: {
+              select: { perspectives: true },
+            },
           },
-        };
+        });
+
+        return questions.map(QuestionService.mapQuestionModel);
+      } catch (error: any) {
+        console.error("[QuestionService.getQuestions] Error:", error);
+        throw new Error(error.message || "Failed to fetch questions");
       }
-
-      if (filters?.search && filters.search.trim()) {
-        const query = filters.search.trim();
-        where.OR = [
-          { title: { contains: query, mode: "insensitive" } },
-          { description: { contains: query, mode: "insensitive" } },
-        ];
-      }
-
-      const orderBy =
-        filters?.sortBy === "perspectives"
-          ? [
-              { perspectives: { _count: "desc" as const } },
-              { created_at: "desc" as const },
-            ]
-          : { created_at: "desc" as const };
-
-      const questions = await prisma.question.findMany({
-        where,
-        orderBy,
-        take: filters?.limit ?? 50,
-        skip: filters?.offset ?? 0,
-        include: {
-          business: {
-            select: SAFE_BUSINESS_SELECT,
-          },
-          _count: {
-            select: { perspectives: true },
-          },
-        },
-      });
-
-      return questions.map(QuestionService.mapQuestionModel);
-    } catch (error: any) {
-      console.error("[QuestionService.getQuestions] Error:", error);
-      throw new Error(error.message || "Failed to fetch questions");
-    }
+    });
   }
 
   /**
    * Fetches a single question by ID or slug along with its perspectives.
    */
   static async getQuestionById(identifier: string): Promise<Question | null> {
-    try {
-      const cleanIdentifier = (identifier || "").trim();
-      const isIdentifierUUID = isUUID(cleanIdentifier);
-      const question = await prisma.question.findFirst({
-        where: isIdentifierUUID
-          ? { OR: [{ id: cleanIdentifier }, { slug: cleanIdentifier }] }
-          : { slug: cleanIdentifier },
-        include: {
-          business: {
-            select: SAFE_BUSINESS_SELECT,
-          },
-          _count: {
-            select: { perspectives: true },
-          },
-          perspectives: {
-            orderBy: { created_at: "desc" },
-            include: {
-              business: {
-                select: SAFE_BUSINESS_SELECT,
+    const cleanIdentifier = (identifier || "").trim();
+    return await serverCache.getOrSet(`questions:item:${cleanIdentifier}`, 20, async () => {
+      try {
+        const isIdentifierUUID = isUUID(cleanIdentifier);
+        const question = await prisma.question.findFirst({
+          where: isIdentifierUUID
+            ? { OR: [{ id: cleanIdentifier }, { slug: cleanIdentifier }] }
+            : { slug: cleanIdentifier },
+          include: {
+            business: {
+              select: SAFE_BUSINESS_SELECT,
+            },
+            _count: {
+              select: { perspectives: true },
+            },
+            perspectives: {
+              orderBy: { created_at: "desc" },
+              include: {
+                business: {
+                  select: SAFE_BUSINESS_SELECT,
+                },
               },
             },
           },
-        },
-      });
+        });
 
-      if (!question) {
-        return null;
+        if (!question) {
+          return null;
+        }
+
+        return QuestionService.mapQuestionModel(question);
+      } catch (error: any) {
+        console.error("[QuestionService.getQuestionById] Error:", error);
+        throw new Error(error.message || "Failed to fetch question");
       }
-
-      return QuestionService.mapQuestionModel(question);
-    } catch (error: any) {
-      console.error("[QuestionService.getQuestionById] Error:", error);
-      throw new Error(error.message || "Failed to fetch question");
-    }
+    });
   }
 
   /**
@@ -266,6 +287,7 @@ export class QuestionService {
         console.warn("[QuestionService.updateQuestion] IndexNow notification failed:", err);
       });
 
+      QuestionService.invalidateCaches();
       return QuestionService.mapQuestionModel(updated);
     } catch (error: any) {
       console.error("[QuestionService.updateQuestion] Error:", error);
@@ -318,6 +340,7 @@ export class QuestionService {
         console.warn("[QuestionService.closeQuestion] Failed to log activity:", logErr);
       }
 
+      QuestionService.invalidateCaches();
       return QuestionService.mapQuestionModel(closed);
     } catch (error: any) {
       console.error("[QuestionService.closeQuestion] Error:", error);

@@ -6,7 +6,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { getIncomingRequests } from "@/functions/getIncomingRequests";
 import { getSentRequests } from "@/functions/getSentRequests";
 import { checkOnboardingStatus } from "@/functions/checkOnboardingStatus";
-import { getSupabaseClientConfig } from "@/functions/getSupabaseClientConfig";
+import { getCachedSupabaseClientConfig } from "@/lib/supabase-config";
 import { createClient } from "@supabase/supabase-js";
 import { FloatingTurnDock, type TurnDeckDeal, exchangeActivityBus } from "@/design-system";
 import { isExchangeCompleted } from "@/lib/exchange-status";
@@ -217,36 +217,36 @@ export function GlobalTurnDock() {
 
   const currentBusinessId = onboardingData?.business?.id;
 
-  // 2. Fetch incoming and sent requests with auto-polling & real-time sync
+  // 2. Fetch incoming and sent requests via Realtime push + moderate fallback polling
   const { data: incomingRequests = [] } = useQuery({
-    queryKey: ["incoming-requests"],
+    queryKey: ["incoming-requests", userId],
     queryFn: async () => {
       const data = await getIncomingRequests();
       return (data || []).map((r: any) => ({ ...r, direction: "inbound" }));
     },
     enabled: Boolean(isLoaded && isSignedIn && onboardingData?.hasBusiness),
-    staleTime: 0,
-    refetchInterval: 2000,
-    refetchIntervalInBackground: true,
+    staleTime: 1000 * 30,
+    refetchInterval: 1000 * 45,
+    refetchIntervalInBackground: false,
   });
 
   const { data: sentRequests = [] } = useQuery({
-    queryKey: ["sent-requests"],
+    queryKey: ["sent-requests", userId],
     queryFn: async () => {
       const data = await getSentRequests();
       return (data || []).map((r: any) => ({ ...r, direction: "outbound" }));
     },
     enabled: Boolean(isLoaded && isSignedIn && onboardingData?.hasBusiness),
-    staleTime: 0,
-    refetchInterval: 2000,
-    refetchIntervalInBackground: true,
+    staleTime: 1000 * 30,
+    refetchInterval: 1000 * 45,
+    refetchIntervalInBackground: false,
   });
 
   // 3. Listen to local event dispatchers and activity bus
   useEffect(() => {
     const handleSync = () => {
-      queryClient.refetchQueries({ queryKey: ["incoming-requests"], type: "all" });
-      queryClient.refetchQueries({ queryKey: ["sent-requests"], type: "all" });
+      queryClient.invalidateQueries({ queryKey: ["incoming-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["sent-requests"] });
     };
 
     window.addEventListener("relay:interest", handleSync);
@@ -260,22 +260,22 @@ export function GlobalTurnDock() {
 
   // 4. Listen to Supabase Realtime changes on exchange tables
   useEffect(() => {
-    if (!isLoaded || !isSignedIn) return;
+    if (!isLoaded || !isSignedIn || !onboardingData?.hasBusiness) return;
 
     let activeChannel: any = null;
     let isMounted = true;
 
     const setupRealtime = async () => {
       try {
-        const config = await getSupabaseClientConfig();
+        const config = await getCachedSupabaseClientConfig();
         if (!config.supabaseUrl || !config.supabaseAnonKey || !isMounted) return;
 
         const supabase = createClient(config.supabaseUrl, config.supabaseAnonKey);
 
         const handleTableChange = () => {
           if (!isMounted) return;
-          queryClient.refetchQueries({ queryKey: ["incoming-requests"], type: "all" });
-          queryClient.refetchQueries({ queryKey: ["sent-requests"], type: "all" });
+          queryClient.invalidateQueries({ queryKey: ["incoming-requests"] });
+          queryClient.invalidateQueries({ queryKey: ["sent-requests"] });
         };
 
         activeChannel = supabase

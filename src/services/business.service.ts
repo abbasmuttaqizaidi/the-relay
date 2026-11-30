@@ -44,7 +44,8 @@ export class BusinessService {
       });
 
       const result = BusinessService.mapBusinessModel(business);
-      // Cache the newly created business
+      // Cache the newly created business and invalidate stale negative/list caches
+      BusinessService.invalidateBusinessCache(result.id, result.owner_user_id);
       serverCache.set(`business:id:${result.id}`, result, 300);
       serverCache.set(`business:owner:${result.owner_user_id}`, result, 300);
       return result;
@@ -120,86 +121,88 @@ export class BusinessService {
    */
   static async getBusinessByOwner(ownerUserId: string): Promise<Business | null> {
     const cacheKey = `business:owner:${ownerUserId}`;
-    const cached = serverCache.get<Business>(cacheKey);
-    if (cached) return cached;
-
-    try {
-      const businesses = await prisma.business.findMany({
-        where: {
-          OR: [
-            { owner_user_id: ownerUserId },
-            { members: { some: { user_id: ownerUserId } } },
-          ],
-        },
-        include: {
-          opportunities: {
-            select: { id: true },
+    return await serverCache.getOrSet<Business | null>(cacheKey, 300, async () => {
+      try {
+        const businesses = await prisma.business.findMany({
+          where: {
+            OR: [
+              { owner_user_id: ownerUserId },
+              { members: { some: { user_id: ownerUserId } } },
+            ],
           },
-          interests: {
-            select: { id: true },
+          include: {
+            opportunities: {
+              select: { id: true },
+              take: 1,
+            },
+            interests: {
+              select: { id: true },
+              take: 1,
+            },
           },
-        },
-        orderBy: {
-          created_at: "asc",
-        },
-      });
+          orderBy: {
+            created_at: "asc",
+          },
+        });
 
-      if (!businesses || businesses.length === 0) return null;
+        if (!businesses || businesses.length === 0) return null;
 
-      // Filter out test/audit temporary businesses if genuine businesses exist
-      const validBusinesses = businesses.filter(
-        (b) => !b.company_name.startsWith("__Audit") && !b.company_name.startsWith("__Test"),
-      );
-      const candidates = validBusinesses.length > 0 ? validBusinesses : businesses;
+        // Filter out test/audit temporary businesses if genuine businesses exist
+        const validBusinesses = businesses.filter(
+          (b) => !b.company_name.startsWith("__Audit") && !b.company_name.startsWith("__Test"),
+        );
+        const candidates = validBusinesses.length > 0 ? validBusinesses : businesses;
 
-      // Prioritize business with existing opportunities/interests or approved status
-      const activeBusiness =
-        candidates.find(
-          (b) =>
-            (b.opportunities && b.opportunities.length > 0) ||
-            (b.interests && b.interests.length > 0),
-        ) ||
-        candidates.find((b) => b.status === "approved") ||
-        candidates[0];
+        // Prioritize business with existing opportunities/interests or approved status
+        const activeBusiness =
+          candidates.find(
+            (b) =>
+              (b.opportunities && b.opportunities.length > 0) ||
+              (b.interests && b.interests.length > 0),
+          ) ||
+          candidates.find((b) => b.status === "approved") ||
+          candidates[0];
 
-      const result = BusinessService.mapBusinessModel(activeBusiness);
-      serverCache.set(cacheKey, result, 300);
-      return result;
-    } catch (error: any) {
-      console.error("[BusinessService.getBusinessByOwner] Error:", error);
-      throw new Error(`Failed to fetch owner's business: ${error.message || error}`);
-    }
+        return BusinessService.mapBusinessModel(activeBusiness);
+      } catch (error: any) {
+        console.error("[BusinessService.getBusinessByOwner] Error:", error);
+        throw new Error(`Failed to fetch owner's business: ${error.message || error}`);
+      }
+    });
   }
 
   /**
    * Retrieves all active business IDs associated with a user.
    */
   static async getUserBusinessIds(userId: string): Promise<string[]> {
-    try {
-      const businesses = await prisma.business.findMany({
-        where: {
-          OR: [
-            { owner_user_id: userId },
-            { members: { some: { user_id: userId } } },
-          ],
-        },
-        select: {
-          id: true,
-          company_name: true,
-        },
-      });
+    const cacheKey = `business:user-ids:${userId}`;
+    return await serverCache.getOrSet<string[]>(cacheKey, 300, async () => {
+      try {
+        const businesses = await prisma.business.findMany({
+          where: {
+            OR: [
+              { owner_user_id: userId },
+              { members: { some: { user_id: userId } } },
+            ],
+          },
+          select: {
+            id: true,
+            company_name: true,
+          },
+        });
 
-      if (!businesses || businesses.length === 0) return [];
+        if (!businesses || businesses.length === 0) return [];
 
-      const valid = businesses.filter(
-        (b) => !b.company_name.startsWith("__Audit") && !b.company_name.startsWith("__Test"),
-      );
-      const target = valid.length > 0 ? valid : businesses;
-      return target.map((b) => b.id);
-    } catch (error) {
-      console.error("[BusinessService.getUserBusinessIds] Error:", error);
-      return [];
-    }
+        const valid = businesses.filter(
+          (b) => !b.company_name.startsWith("__Audit") && !b.company_name.startsWith("__Test"),
+        );
+        const target = valid.length > 0 ? valid : businesses;
+        return target.map((b) => b.id);
+      } catch (error) {
+        console.error("[BusinessService.getUserBusinessIds] Error:", error);
+        return [];
+      }
+    });
   }
 
   /**
@@ -317,75 +320,94 @@ export class BusinessService {
     size?: string;
     status?: string;
   } = {}): Promise<any[]> {
-    try {
-      const where: any = {
-        status: filter.status && filter.status !== "All" ? filter.status : { in: ["approved", "applied"] },
-      };
+    const cacheKey = `network:businesses:${JSON.stringify({
+      q: filter.q?.trim() || "",
+      industry: filter.industry || "All",
+      stage: filter.stage || "All",
+      size: filter.size || "All",
+      status: filter.status || "All",
+    })}`;
 
-      if (filter.industry && filter.industry !== "All") {
-        where.industry = filter.industry;
-      }
+    return await serverCache.getOrSet(cacheKey, 30, async () => {
+      try {
+        const where: any = {
+          status: filter.status && filter.status !== "All" ? filter.status : { in: ["approved", "applied"] },
+        };
 
-      if (filter.stage && filter.stage !== "All") {
-        where.funding_stage = filter.stage;
-      }
+        if (filter.industry && filter.industry !== "All") {
+          where.industry = filter.industry;
+        }
 
-      if (filter.size && filter.size !== "All") {
-        where.company_size = filter.size;
-      }
+        if (filter.stage && filter.stage !== "All") {
+          where.funding_stage = filter.stage;
+        }
 
-      if (filter.q && filter.q.trim()) {
-        const term = filter.q.trim();
-        where.OR = [
-          { company_name: { contains: term, mode: "insensitive" } },
-          { description: { contains: term, mode: "insensitive" } },
-          { website: { contains: term, mode: "insensitive" } },
-          { industry: { contains: term, mode: "insensitive" } },
-          { hq_location: { contains: term, mode: "insensitive" } },
-        ];
-      }
+        if (filter.size && filter.size !== "All") {
+          where.company_size = filter.size;
+        }
 
-      const businesses = await prisma.business.findMany({
-        where,
-        include: {
-          opportunities: {
-            where: { status: "active" },
-            select: {
-              id: true,
-              opportunity_number: true,
-              title: true,
-              category: true,
-              industry: true,
-              created_at: true,
+        if (filter.q && filter.q.trim()) {
+          const term = filter.q.trim();
+          where.OR = [
+            { company_name: { contains: term, mode: "insensitive" } },
+            { description: { contains: term, mode: "insensitive" } },
+            { website: { contains: term, mode: "insensitive" } },
+            { industry: { contains: term, mode: "insensitive" } },
+            { hq_location: { contains: term, mode: "insensitive" } },
+          ];
+        }
+
+        const businesses = await prisma.business.findMany({
+          where,
+          include: {
+            opportunities: {
+              where: { status: "active" },
+              select: {
+                id: true,
+                opportunity_number: true,
+                title: true,
+                category: true,
+                industry: true,
+                created_at: true,
+              },
             },
           },
-        },
-        orderBy: [
-          { created_at: "desc" },
-        ],
-      });
+          orderBy: [
+            { created_at: "desc" },
+          ],
+        });
 
-      return businesses.map((b) => ({
-        ...BusinessService.mapBusinessModel(b),
-        active_opportunities: b.opportunities.map((o) => ({
-          id: o.id,
-          opportunity_number: o.opportunity_number,
-          title: o.title,
-          category: o.category,
-          industry: o.industry,
-          created_at: o.created_at.toISOString(),
-        })),
-        active_opportunities_count: b.opportunities.length,
-      }));
-    } catch (error: any) {
-      console.error("[BusinessService.listNetworkBusinesses] Error:", error);
-      throw new Error(`Failed to list network businesses: ${error.message || error}`);
-    }
+        return businesses.map((b) => ({
+          ...BusinessService.mapBusinessModel(b),
+          active_opportunities: b.opportunities.map((o) => ({
+            id: o.id,
+            opportunity_number: o.opportunity_number,
+            title: o.title,
+            category: o.category,
+            industry: o.industry,
+            created_at: o.created_at.toISOString(),
+          })),
+          active_opportunities_count: b.opportunities.length,
+        }));
+      } catch (error: any) {
+        console.error("[BusinessService.listNetworkBusinesses] Error:", error);
+        throw new Error(`Failed to list network businesses: ${error.message || error}`);
+      }
+    });
   }
 
-  private static invalidateBusinessCache(businessId: string, ownerUserId: string) {
+  static invalidateUserBusinessCaches(userId: string) {
+    serverCache.delete(`business:owner:${userId}`);
+    serverCache.delete(`business:user-ids:${userId}`);
+    serverCache.delete(`business:owner-email-fallback:${userId}`);
+    serverCache.deleteByPrefix("onboarding:status:");
+  }
+
+  static invalidateBusinessCache(businessId: string, ownerUserId: string) {
     serverCache.delete(`business:id:${businessId}`);
-    serverCache.delete(`business:owner:${ownerUserId}`);
+    BusinessService.invalidateUserBusinessCaches(ownerUserId);
+    serverCache.deleteByPrefix("business:verified-count:");
+    serverCache.deleteByPrefix("network:businesses:");
   }
 
   static mapBusinessModel(business: any): Business {
@@ -556,12 +578,14 @@ export class BusinessService {
    * Returns total count of registered businesses in the database added to the base count of 745.
    */
   static async getVerifiedBusinessCount(baseCount: number = 745): Promise<number> {
-    try {
-      const count = await prisma.business.count();
-      return baseCount + count;
-    } catch (err) {
-      console.error("[BusinessService.getVerifiedBusinessCount] Error:", err);
-      return baseCount;
-    }
+    return await serverCache.getOrSet(`business:verified-count:${baseCount}`, 60, async () => {
+      try {
+        const count = await prisma.business.count();
+        return baseCount + count;
+      } catch (err) {
+        console.error("[BusinessService.getVerifiedBusinessCount] Error:", err);
+        return baseCount;
+      }
+    });
   }
 }

@@ -10,7 +10,7 @@ import { checkOnboardingStatus } from "@/functions/checkOnboardingStatus";
 import { ExchangeWorkflow } from "@/components/exchange/ExchangeWorkflow";
 import { createPrivateMeta } from "@/lib/seo";
 import { createClient } from "@supabase/supabase-js";
-import { getSupabaseClientConfig } from "@/functions/getSupabaseClientConfig";
+import { getCachedSupabaseClientConfig } from "@/lib/supabase-config";
 
 export const Route = createFileRoute("/connections/$id")({
   head: () => createPrivateMeta("Connection Details — The Relay"),
@@ -54,8 +54,9 @@ function HandshakeDetailPage() {
       }
     },
     enabled: !!isSignedIn && isLoaded,
-    staleTime: 0,
-    refetchInterval: 4000,
+    staleTime: 1000 * 10,
+    refetchInterval: 1000 * 30,
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   });
 
@@ -85,7 +86,7 @@ function HandshakeDetailPage() {
     let activeChannel: any = null;
     const setupRealtime = async () => {
       try {
-        const config = await getSupabaseClientConfig();
+        const config = await getCachedSupabaseClientConfig();
         if (!config.supabaseUrl || !config.supabaseAnonKey) return;
 
         const supabase = createClient(config.supabaseUrl, config.supabaseAnonKey);

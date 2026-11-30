@@ -5,6 +5,7 @@ import { prisma } from "../db/prisma.server";
 import { questionTopicSchema, knowledgeInsightBasedOnSchema } from "../validators";
 import { resolveAdminBusiness } from "./resolveAdminBusiness";
 import { verifyAdminSession } from "../lib/admin-auth.server";
+import { KnowledgeService } from "../services/knowledge.service";
 
 const createAdminKnowledgeInsightSchema = z
   .object({
@@ -95,6 +96,7 @@ export const createAdminKnowledgeInsight = createServerFn({ method: "POST" })
       });
     }
 
+    KnowledgeService.invalidateCaches();
     return {
       success: true,
       knowledgeInsight: {

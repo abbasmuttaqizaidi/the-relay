@@ -11,6 +11,15 @@ import { NotificationService } from "./notification.service";
 import { OpportunityViewService } from "./opportunity-view.service";
 
 export class OpportunityService {
+  static invalidateOpportunityCaches(opportunityId?: string): void {
+    if (opportunityId) {
+      serverCache.delete(`opportunity:id:${opportunityId}`);
+    }
+    serverCache.deleteByPrefix("opportunities:active:");
+    serverCache.deleteByPrefix("opportunities:by-biz:");
+    serverCache.deleteByPrefix("network:businesses:");
+  }
+
   /**
    * Generates a unique sequential opportunity number in format RY-0001, RY-0002...
    * Scans existing opportunities to strictly guarantee sequential uniqueness without collision.
@@ -65,7 +74,7 @@ export class OpportunityService {
         },
       });
 
-      return {
+      const created = {
         ...opportunity,
         category: opportunity.category as any,
         status: opportunity.status as any,
@@ -76,6 +85,8 @@ export class OpportunityService {
         created_at: opportunity.created_at.toISOString(),
         updated_at: opportunity.updated_at.toISOString(),
       };
+      OpportunityService.invalidateOpportunityCaches(created.id);
+      return created;
     } catch (error: any) {
       console.error("[OpportunityService.createOpportunity] Error:", error);
       throw new Error(`Failed to create opportunity: ${error.message || error}`);
@@ -125,8 +136,8 @@ export class OpportunityService {
         updated_at: opportunity.updated_at.toISOString(),
       };
 
-      // Invalidate opportunity cache
-      serverCache.delete(`opportunity:id:${opportunityId}`);
+      // Invalidate opportunity caches
+      OpportunityService.invalidateOpportunityCaches(opportunityId);
       return result;
     } catch (error: any) {
       console.error("[OpportunityService.updateOpportunity] Error:", error);
@@ -177,8 +188,8 @@ export class OpportunityService {
         },
       });
 
-      // Invalidate opportunity cache
-      serverCache.delete(`opportunity:id:${opportunityId}`);
+      // Invalidate opportunity caches
+      OpportunityService.invalidateOpportunityCaches(opportunityId);
 
       // Create notification for the business owner
       try {
@@ -208,7 +219,7 @@ export class OpportunityService {
         );
       }
 
-      return {
+      const created = {
         ...opportunity,
         category: opportunity.category as any,
         status: opportunity.status as any,
@@ -219,6 +230,8 @@ export class OpportunityService {
         created_at: opportunity.created_at.toISOString(),
         updated_at: opportunity.updated_at.toISOString(),
       };
+      OpportunityService.invalidateOpportunityCaches(created.id);
+      return created;
     } catch (error: any) {
       console.error("[OpportunityService.updatePromotionStatus] Error:", error);
       throw new Error(`Failed to update promotion status: ${error.message || error}`);
@@ -297,27 +310,34 @@ export class OpportunityService {
   static async getByBusinessIds(businessIds: string[]) {
     try {
       if (!businessIds || businessIds.length === 0) return [];
-      const opportunities = await prisma.opportunity.findMany({
-        where: { business_id: { in: businessIds } },
-        include: {
-          _count: {
-            select: { interests: true },
+      const cacheKey = `opportunities:by-biz:${[...businessIds].sort().join(",")}`;
+      const baseList = await serverCache.getOrSet(cacheKey, 20, async () => {
+        const opportunities = await prisma.opportunity.findMany({
+          where: { business_id: { in: businessIds } },
+          include: {
+            _count: {
+              select: { interests: true },
+            },
           },
-        },
-        orderBy: { created_at: "desc" },
+          orderBy: { created_at: "desc" },
+        });
+
+        return opportunities.map((opp) => ({
+          ...opp,
+          category: opp.category as any,
+          status: opp.status as any,
+          location: opp.location,
+          offer_text: opp.offer_text,
+          expires_at: opp.expires_at ? opp.expires_at.toISOString() : null,
+          created_at: opp.created_at.toISOString(),
+          updated_at: opp.updated_at.toISOString(),
+          interestedCount: opp._count?.interests || 0,
+        }));
       });
 
-      return opportunities.map((opp) => ({
+      return baseList.map((opp) => ({
         ...opp,
-        category: opp.category as any,
-        status: opp.status as any,
-        location: opp.location,
-        offer_text: opp.offer_text,
-        expires_at: opp.expires_at ? opp.expires_at.toISOString() : null,
-        created_at: opp.created_at.toISOString(),
-        updated_at: opp.updated_at.toISOString(),
-        interestedCount: opp._count?.interests || 0,
-        views: OpportunityViewService.getViews(opp.id, opp._count?.interests || 0),
+        views: OpportunityViewService.getViews(opp.id, opp.interestedCount),
       }));
     } catch (error: any) {
       console.error("[OpportunityService.getByBusinessIds] Error:", error);
@@ -330,83 +350,96 @@ export class OpportunityService {
    */
   static async listActive(filters?: ListOpportunitiesFilters) {
     try {
-      const whereClause: any = { status: "active" };
+      const cacheKey = `opportunities:active:${JSON.stringify({
+        category: filters?.category || "All",
+        industry: filters?.industry || "All",
+        offset: filters?.offset ?? 0,
+        limit: filters?.limit ?? 100,
+      })}`;
 
-      if (filters?.category && filters.category !== "All") {
-        whereClause.category = filters.category;
-      }
+      const baseList = await serverCache.getOrSet(cacheKey, 25, async () => {
+        const whereClause: any = { status: "active" };
 
-      if (filters?.industry && filters.industry !== "All") {
-        whereClause.OR = [
-          { industry: filters.industry },
-          {
-            business: {
-              industry: filters.industry,
-            },
-          },
-        ];
-      }
+        if (filters?.category && filters.category !== "All") {
+          whereClause.category = filters.category;
+        }
 
-      let opportunities = await prisma.opportunity.findMany({
-        where: whereClause,
-        include: {
-          business: true,
-          _count: {
-            select: { interests: true },
-          },
-        },
-        orderBy: {
-          created_at: "desc",
-        },
-        skip: filters?.offset ?? 0,
-        take: filters?.limit ?? 100,
-      });
-
-      if (opportunities.length === 0) {
-        try {
-          const { ensureDatabaseOpportunitiesSeeded } = await import("../lib/seed-opportunities.server");
-          await ensureDatabaseOpportunitiesSeeded();
-          opportunities = await prisma.opportunity.findMany({
-            where: whereClause,
-            include: {
-              business: true,
-              _count: {
-                select: { interests: true },
+        if (filters?.industry && filters.industry !== "All") {
+          whereClause.OR = [
+            { industry: filters.industry },
+            {
+              business: {
+                industry: filters.industry,
               },
             },
-            orderBy: {
-              created_at: "desc",
-            },
-            skip: filters?.offset ?? 0,
-            take: filters?.limit ?? 100,
-          });
-        } catch (seedErr) {
-          console.error("[OpportunityService.listActive] Auto-seed error:", seedErr);
+          ];
         }
-      }
 
-      return opportunities.map((opp) => ({
+        let opportunities = await prisma.opportunity.findMany({
+          where: whereClause,
+          include: {
+            business: true,
+            _count: {
+              select: { interests: true },
+            },
+          },
+          orderBy: {
+            created_at: "desc",
+          },
+          skip: filters?.offset ?? 0,
+          take: filters?.limit ?? 100,
+        });
+
+        if (opportunities.length === 0) {
+          try {
+            const { ensureDatabaseOpportunitiesSeeded } = await import("../lib/seed-opportunities.server");
+            await ensureDatabaseOpportunitiesSeeded();
+            opportunities = await prisma.opportunity.findMany({
+              where: whereClause,
+              include: {
+                business: true,
+                _count: {
+                  select: { interests: true },
+                },
+              },
+              orderBy: {
+                created_at: "desc",
+              },
+              skip: filters?.offset ?? 0,
+              take: filters?.limit ?? 100,
+            });
+          } catch (seedErr) {
+            console.error("[OpportunityService.listActive] Auto-seed error:", seedErr);
+          }
+        }
+
+        return opportunities.map((opp) => ({
+          ...opp,
+          category: opp.category as any,
+          status: opp.status as any,
+          location: opp.location,
+          offer_text: opp.offer_text,
+          expires_at: opp.expires_at ? opp.expires_at.toISOString() : null,
+          created_at: opp.created_at.toISOString(),
+          updated_at: opp.updated_at.toISOString(),
+          interestedCount: opp._count?.interests || 0,
+          business: opp.business
+            ? {
+                ...opp.business,
+                company_name: opp.business.company_name,
+                logo_url: opp.business.logo_url,
+                linkedin_url: opp.business.linkedin_url,
+                status: opp.business.status as any,
+                created_at: opp.business.created_at.toISOString(),
+                updated_at: opp.business.updated_at.toISOString(),
+              }
+            : null,
+        }));
+      });
+
+      return baseList.map((opp) => ({
         ...opp,
-        category: opp.category as any,
-        status: opp.status as any,
-        location: opp.location,
-        offer_text: opp.offer_text,
-        expires_at: opp.expires_at ? opp.expires_at.toISOString() : null,
-        created_at: opp.created_at.toISOString(),
-        updated_at: opp.updated_at.toISOString(),
-        interestedCount: opp._count?.interests || 0,
-        views: OpportunityViewService.getViews(opp.id, opp._count?.interests || 0),
-        business: opp.business
-          ? {
-              ...opp.business,
-              company_name: opp.business.company_name,
-              logo_url: opp.business.logo_url,
-              linkedin_url: opp.business.linkedin_url,
-              status: opp.business.status as any,
-              created_at: opp.business.created_at.toISOString(),
-              updated_at: opp.business.updated_at.toISOString(),
-            }
-          : null,
+        views: OpportunityViewService.getViews(opp.id, opp.interestedCount),
       }));
     } catch (error: any) {
       console.error("[OpportunityService.listActive] Error:", error);

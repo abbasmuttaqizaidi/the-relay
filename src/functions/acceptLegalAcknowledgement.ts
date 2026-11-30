@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { auth } from "@clerk/tanstack-react-start/server";
 import { acceptLegalAcknowledgementSchema } from "../validators";
 import { updateClerkPublicMetadata } from "../lib/clerk-metadata.server";
+import { serverCache } from "../lib/server-cache";
 
 export const acceptLegalAcknowledgement = createServerFn({ method: "POST" })
   .inputValidator(acceptLegalAcknowledgementSchema)
@@ -18,6 +19,7 @@ export const acceptLegalAcknowledgement = createServerFn({ method: "POST" })
         marketing_consent: data?.marketingConsent ?? false,
         marketing_consent_updated_at: new Date().toISOString(),
       });
+      serverCache.delete(`onboarding:status:${userId}`);
       return { success: true };
     } catch (err: any) {
       console.error("[acceptLegalAcknowledgement] Error saving legal acknowledgement:", err);

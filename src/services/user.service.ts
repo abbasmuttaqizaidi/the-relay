@@ -20,6 +20,8 @@ function mapUserRecord(user: any): User {
   };
 }
 
+const inFlightUserByClerkId = new Map<string, Promise<User | null>>();
+
 export class UserService {
   /**
    * Creates a new user row in the database via Prisma, mapping the Clerk User ID.
@@ -52,19 +54,31 @@ export class UserService {
     const cached = serverCache.get<User>(cacheKey);
     if (cached) return cached;
 
-    try {
-      const user = await prisma.user.findUnique({
-        where: { clerk_user_id: clerkUserId },
-      });
-      if (!user) return null;
-      
-      const mappedUser = mapUserRecord(user);
-      serverCache.set(cacheKey, mappedUser, 300); // Cache for 5 minutes
-      return mappedUser;
-    } catch (error: any) {
-      console.error("[UserService.getUserByClerkId] Error:", error);
-      throw new Error(`Failed to fetch user: ${error.message || error}`);
+    const existingPromise = inFlightUserByClerkId.get(clerkUserId);
+    if (existingPromise) {
+      return await existingPromise;
     }
+
+    const loader = (async () => {
+      try {
+        const user = await prisma.user.findUnique({
+          where: { clerk_user_id: clerkUserId },
+        });
+        if (!user) return null;
+
+        const mappedUser = mapUserRecord(user);
+        serverCache.set(cacheKey, mappedUser, 300); // Cache for 5 minutes
+        return mappedUser;
+      } catch (error: any) {
+        console.error("[UserService.getUserByClerkId] Error:", error);
+        throw new Error(`Failed to fetch user: ${error.message || error}`);
+      } finally {
+        inFlightUserByClerkId.delete(clerkUserId);
+      }
+    })();
+
+    inFlightUserByClerkId.set(clerkUserId, loader);
+    return await loader;
   }
 
   /**
@@ -104,6 +118,7 @@ export class UserService {
       const mappedUser = mapUserRecord(user);
       serverCache.delete(`user:clerk:${user.clerk_user_id}`);
       serverCache.set(`user:clerk:${user.clerk_user_id}`, mappedUser, 300);
+      serverCache.delete(`onboarding:status:${user.clerk_user_id}`);
       return mappedUser;
     } catch (error: any) {
       console.error("[UserService.updateCommunityProfile] Error:", error);
@@ -124,6 +139,7 @@ export class UserService {
       const mappedUser = mapUserRecord(user);
       serverCache.delete(`user:clerk:${user.clerk_user_id}`);
       serverCache.set(`user:clerk:${user.clerk_user_id}`, mappedUser, 300);
+      serverCache.delete(`onboarding:status:${user.clerk_user_id}`);
       return mappedUser;
     } catch (error: any) {
       console.error("[UserService.setUserType] Error:", error);

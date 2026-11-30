@@ -6,7 +6,7 @@ import { markNotificationRead } from "../functions/markNotificationRead";
 import { toast } from "@/components/ui/sonner";
 import { showExchangeActivityModal, parseNotificationToExchangeActivity, executiveToast } from "@/design-system";
 import { createClient } from "@supabase/supabase-js";
-import { getSupabaseClientConfig } from "../functions/getSupabaseClientConfig";
+import { getCachedSupabaseClientConfig } from "../lib/supabase-config";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,52 +40,38 @@ export function NotificationsDropdown() {
   }, []);
 
   const loadNotifications = async () => {
-    if (!isSignedIn) return;
+    if (!isSignedIn) return null;
     try {
       const res = await getNotifications();
       if (res) {
         setDbUserId(res.userId);
         setNotifications((res.notifications as any[]) || []);
       }
+      return res;
     } catch (err) {
       console.error("Failed to load notifications:", err);
+      return null;
     }
   };
 
   useEffect(() => {
     if (!isSignedIn) return;
 
-    loadNotifications();
-
-    const interval = setInterval(() => {
-      loadNotifications();
-    }, 30000); // 30s polling fallback
-
-    return () => clearInterval(interval);
-  }, [isSignedIn]);
-
-  useEffect(() => {
-    if (!isSignedIn) return;
-
     let activeChannel: any = null;
+    let isMounted = true;
 
-    const setupRealtime = async () => {
+    const init = async () => {
       try {
-        const config = await getSupabaseClientConfig();
+        const [config, res] = await Promise.all([
+          getCachedSupabaseClientConfig(),
+          loadNotifications(),
+        ]);
 
-        if (!config.supabaseUrl || !config.supabaseAnonKey) {
-          return;
-        }
-
-        const res = await getNotifications();
-        if (!res || !res.userId) {
+        if (!isMounted || !res?.userId || !config.supabaseUrl || !config.supabaseAnonKey) {
           return;
         }
 
         const currentUserId = res.userId;
-        setDbUserId(currentUserId);
-        setNotifications((res.notifications as any[]) || []);
-
         const supabase = createClient(config.supabaseUrl, config.supabaseAnonKey);
 
         // Subscribe to real-time Postgres changes for this user's notifications
@@ -135,9 +121,16 @@ export function NotificationsDropdown() {
       } catch (_) {}
     };
 
-    setupRealtime();
+    init();
+
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      loadNotifications();
+    }, 60000); // 60s foreground fallback polling alongside Realtime
 
     return () => {
+      isMounted = false;
+      clearInterval(interval);
       if (activeChannel) {
         activeChannel.unsubscribe();
       }

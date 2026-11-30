@@ -39,7 +39,7 @@ import { getCommunityProfile } from "@/functions/communityProfile";
 import { getIncomingRequests } from "@/functions/getIncomingRequests";
 import { getSentRequests } from "@/functions/getSentRequests";
 import { getMyOpportunities } from "@/functions/getMyOpportunities";
-import { getSavedOpportunities } from "@/functions/getSavedOpportunities";
+import { countSavedOpportunities } from "@/functions/countSavedOpportunities";
 import { getKnowledgeInsights } from "@/functions/getKnowledgeInsights";
 import { getMyAssociationStatus } from "@/functions/association";
 import { openBusinessAssociationModal } from "@/lib/association-modal-store";
@@ -195,6 +195,15 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
     }
   }, [currentHref]);
 
+  const isFullBleedAuthRoute =
+    currentPath === "/get-started" ||
+    currentPath === "/onboarding" ||
+    currentPath.startsWith("/signup") ||
+    currentPath.startsWith("/login") ||
+    currentPath.startsWith("/sign-up") ||
+    currentPath.startsWith("/sign-in") ||
+    currentPath.startsWith("/auth");
+
   // 1. Onboarding / Business Profile Query
   const { data: onboardingData, isLoading: loadingOnboarding } = useQuery({
     queryKey: ["onboarding-status", userId],
@@ -206,19 +215,26 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
     staleTime: 1000 * 60 * 1,
   });
 
+  const business = onboardingData?.business || null;
+  const hasBusiness = Boolean(business);
+  const isApproved = business?.status === "approved";
+
+  // Only resolve community contributor profile when user does NOT own a business
   const { data: communityProfile, isLoading: loadingCommunity } = useQuery({
     queryKey: ["community-profile", userId],
     queryFn: async () => {
       if (!isSignedIn) return null;
       return await getCommunityProfile();
     },
-    enabled: Boolean(isLoaded && isSignedIn),
+    enabled: Boolean(
+      isLoaded &&
+        isSignedIn &&
+        onboardingData?.isAuthenticated &&
+        !hasBusiness &&
+        !isFullBleedAuthRoute,
+    ),
     staleTime: 1000 * 60 * 2,
   });
-
-  const business = onboardingData?.business || null;
-  const hasBusiness = Boolean(business);
-  const isApproved = business?.status === "approved";
 
   const isAuthResolving = !isLoaded || (isSignedIn && (loadingOnboarding || loadingCommunity));
   const cachedAccountMode = typeof window !== "undefined" ? localStorage.getItem("relay_account_mode") : null;
@@ -240,15 +256,6 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
   const isVerifiedBusinessOperator = Boolean(
     hasBusiness && onboardingData?.onboardingCompleted
   );
-
-  const isFullBleedAuthRoute =
-    currentPath === "/get-started" ||
-    currentPath === "/onboarding" ||
-    currentPath.startsWith("/signup") ||
-    currentPath.startsWith("/login") ||
-    currentPath.startsWith("/sign-up") ||
-    currentPath.startsWith("/sign-in") ||
-    currentPath.startsWith("/auth");
 
   const showSidebar = Boolean(
     isSignedIn &&
@@ -277,6 +284,14 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
     }
   }, [isLoaded, isSignedIn, loadingOnboarding, loadingCommunity, onboardingData?.isAuthenticated, onboardingData?.hasChosenRole, resolvedIsCommunityMember, hasBusiness]);
 
+  const enableBusinessSidebarQueries = Boolean(
+    isLoaded &&
+      isSignedIn &&
+      isVerifiedBusinessOperator &&
+      !isCommunityMember &&
+      !isFullBleedAuthRoute,
+  );
+
   // 2. Incoming Proposals Query
   const { data: incomingRequests = [] } = useQuery({
     queryKey: ["incoming-requests", userId],
@@ -285,7 +300,7 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
       const data = await getIncomingRequests();
       return data || [];
     },
-    enabled: Boolean(isLoaded && isSignedIn),
+    enabled: enableBusinessSidebarQueries,
     staleTime: 1000 * 60 * 2,
   });
   const incomingCount = incomingRequests.length || propCount;
@@ -298,7 +313,7 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
       const data = await getSentRequests();
       return data || [];
     },
-    enabled: Boolean(isLoaded && isSignedIn),
+    enabled: enableBusinessSidebarQueries,
     staleTime: 1000 * 60 * 2,
   });
   const sentCount = sentRequests.filter((r: any) => r.status !== "withdrawn").length;
@@ -311,34 +326,40 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
       const data = await getMyOpportunities();
       return data || [];
     },
-    enabled: Boolean(isLoaded && isSignedIn),
+    enabled: enableBusinessSidebarQueries,
     staleTime: 1000 * 60 * 2,
   });
   const listingsCount = myListings.length;
 
   // Association Status Query
   const { data: associationData } = useQuery({
-    queryKey: ["my-association-status"],
+    queryKey: ["my-association-status", userId],
     queryFn: async () => {
       if (!isSignedIn) return null;
       return await getMyAssociationStatus();
     },
-    enabled: Boolean(isLoaded && isSignedIn && !business),
-    staleTime: 1000 * 30,
+    enabled: Boolean(
+      isLoaded &&
+        isSignedIn &&
+        onboardingData?.isAuthenticated &&
+        onboardingData?.hasChosenRole &&
+        !business &&
+        !isFullBleedAuthRoute,
+    ),
+    staleTime: 1000 * 60 * 1,
   });
 
-  // 5. Saved Opportunities Count
-  const { data: savedItems = [] } = useQuery({
-    queryKey: ["saved-opportunities-list", userId],
+  // 5. Saved Opportunities Count (uses dedicated lightweight count endpoint)
+  const { data: savedCount = 0 } = useQuery({
+    queryKey: ["saved-opportunities-count", userId],
     queryFn: async () => {
-      if (!isSignedIn) return [];
-      const items = await getSavedOpportunities();
-      return items || [];
+      if (!isSignedIn) return 0;
+      const count = await countSavedOpportunities();
+      return typeof count === "number" ? count : 0;
     },
-    enabled: Boolean(isLoaded && isSignedIn),
+    enabled: enableBusinessSidebarQueries,
     staleTime: 1000 * 60 * 2,
   });
-  const savedCount = savedItems.length;
 
   // 6. My Knowledge Articles Count
   const { data: myKnowledgeItems = [] } = useQuery({
@@ -348,7 +369,7 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
       const data = await getKnowledgeInsights({ data: { business_id: business.id } });
       return data || [];
     },
-    enabled: Boolean(isLoaded && isSignedIn && business?.id),
+    enabled: Boolean(enableBusinessSidebarQueries && business?.id),
     staleTime: 1000 * 60 * 2,
   });
   const myKnowledgeCount = myKnowledgeItems.length;

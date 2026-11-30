@@ -2,7 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { auth } from "@clerk/tanstack-react-start/server";
 import { prisma } from "../db/prisma.server";
 import { UserService } from "../services/user.service";
+import { BusinessService } from "../services/business.service";
 import { EmailService } from "../services/email.service";
+import { serverCache } from "../lib/server-cache";
 
 export interface BusinessSearchResult {
   id: string;
@@ -129,39 +131,41 @@ export const getMyAssociationStatus = createServerFn({ method: "GET" })
     const { userId } = await auth();
     if (!userId) return null;
 
-    const dbUser = await UserService.getUserByClerkId(userId);
-    if (!dbUser) return null;
+    return await serverCache.getOrSet(`association:status:${userId}`, 30, async () => {
+      const dbUser = await UserService.getUserByClerkId(userId);
+      if (!dbUser) return null;
 
-    const memberRecord = await prisma.businessMember.findFirst({
-      where: {
-        user_id: dbUser.id,
-        role: { in: ["pending_associate", "associate"] },
-      },
-      include: {
-        business: {
-          select: {
-            id: true,
-            company_name: true,
-            industry: true,
-            logo_url: true,
-            hq_location: true,
-            website: true,
-            status: true,
+      const memberRecord = await prisma.businessMember.findFirst({
+        where: {
+          user_id: dbUser.id,
+          role: { in: ["pending_associate", "associate"] },
+        },
+        include: {
+          business: {
+            select: {
+              id: true,
+              company_name: true,
+              industry: true,
+              logo_url: true,
+              hq_location: true,
+              website: true,
+              status: true,
+            },
           },
         },
-      },
-      orderBy: { created_at: "desc" },
+        orderBy: { created_at: "desc" },
+      });
+
+      if (!memberRecord) return null;
+
+      return {
+        id: memberRecord.id,
+        status: memberRecord.role === "associate" ? "approved" : "pending",
+        role: memberRecord.role,
+        requestedAt: memberRecord.created_at.toISOString(),
+        business: memberRecord.business,
+      };
     });
-
-    if (!memberRecord) return null;
-
-    return {
-      id: memberRecord.id,
-      status: memberRecord.role === "associate" ? "approved" : "pending",
-      role: memberRecord.role,
-      requestedAt: memberRecord.created_at.toISOString(),
-      business: memberRecord.business,
-    };
   });
 
 /**
@@ -261,6 +265,7 @@ export const requestBusinessAssociation = createServerFn({ method: "POST" })
       },
     });
 
+    serverCache.delete(`association:status:${userId}`);
     return { success: true, companyName: business.company_name };
   });
 
@@ -284,6 +289,7 @@ export const cancelAssociationRequest = createServerFn({ method: "POST" })
       },
     });
 
+    serverCache.delete(`association:status:${userId}`);
     return { success: true };
   });
 
@@ -416,6 +422,12 @@ export const respondToAssociationRequest = createServerFn({ method: "POST" })
         }
       }
 
+      BusinessService.invalidateUserBusinessCaches(memberRecord.user_id);
+      if (memberRecord.user.clerk_user_id) {
+        serverCache.delete(`user:clerk:${memberRecord.user.clerk_user_id}`);
+        serverCache.delete(`association:status:${memberRecord.user.clerk_user_id}`);
+      }
+
       return { success: true, action: "approved" };
     } else {
       await prisma.businessMember.delete({
@@ -430,6 +442,9 @@ export const respondToAssociationRequest = createServerFn({ method: "POST" })
         },
       });
 
+      if (memberRecord.user.clerk_user_id) {
+        serverCache.delete(`association:status:${memberRecord.user.clerk_user_id}`);
+      }
       return { success: true, action: "rejected" };
     }
   });
@@ -459,5 +474,7 @@ export const removeApprovedAssociate = createServerFn({ method: "POST" })
       where: { id: data.recordId },
     });
 
+    BusinessService.invalidateUserBusinessCaches(memberRecord.user_id);
+    serverCache.deleteByPrefix("association:status:");
     return { success: true };
   });

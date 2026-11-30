@@ -26,7 +26,14 @@ const getPrismaClient = () => {
   }
 
   // Create the PostgreSQL pool and driver adapter for Prisma 7
-  const pool = new pg.Pool({ connectionString });
+  const pool = new pg.Pool({
+    connectionString,
+    max: 15,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 10_000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
+  });
   const adapter = new PrismaPg(pool);
 
   return new PrismaClient({

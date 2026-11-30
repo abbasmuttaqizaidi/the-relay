@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getAuthenticatedUser } from "../lib/auth.server";
 import { BusinessService } from "../services/business.service";
 import { ExchangeService } from "../services/exchange.service";
+import { InterestService } from "../services/interest.service";
 import { declineContactConsentSchema } from "../validators";
 
 export const declineContactConsent = createServerFn({ method: "POST" })
@@ -12,9 +13,11 @@ export const declineContactConsent = createServerFn({ method: "POST" })
     if (!business) {
       throw new Error("You must register a business profile first.");
     }
-    return await ExchangeService.declineContactConsent(
+    const result = await ExchangeService.declineContactConsent(
       data.interest_id,
       business.id,
       data.fields
     );
+    InterestService.invalidateCaches();
+    return result;
   });

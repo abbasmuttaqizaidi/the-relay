@@ -3,6 +3,8 @@ import { UserService } from "../services/user.service";
 import { User } from "../types";
 import { prisma } from "../db/prisma.server";
 import { EmailService } from "../services/email.service";
+import { getClerkUserSnapshot, markCachedWelcomeEmailSent } from "./clerk-metadata.server";
+import { serverCache } from "./server-cache";
 
 /**
  * Resolves the authenticated user on the server side using the request context.
@@ -24,13 +26,8 @@ export async function getAuthenticatedUser(): Promise<User> {
   let dbUser = await UserService.getUserByClerkId(userId);
   if (!dbUser) {
     try {
-      const client = clerkClient();
-      const clerkUser = await client.users.getUser(userId);
-      const email =
-        clerkUser.emailAddresses.find((e: any) => e.id === clerkUser.primaryEmailAddressId)
-          ?.emailAddress ||
-        clerkUser.emailAddresses[0]?.emailAddress ||
-        "";
+      const clerkUser = await getClerkUserSnapshot(userId);
+      const email = clerkUser?.email || "";
       if (email) {
         const userByEmail = await prisma.user.findFirst({
           where: { email: { equals: email, mode: "insensitive" } },
@@ -46,11 +43,9 @@ export async function getAuthenticatedUser(): Promise<User> {
             email: userByEmail.email,
             created_at: userByEmail.created_at.toISOString(),
           };
-          const { serverCache } = await import("./server-cache");
           serverCache.set(`user:clerk:${userId}`, dbUser, 300);
         } else {
           dbUser = await UserService.createUser({ clerk_user_id: userId, email });
-          const { serverCache } = await import("./server-cache");
           serverCache.set(`user:clerk:${userId}`, dbUser, 300);
         }
       }
@@ -79,19 +74,19 @@ export async function resolveOrCreateUserDuringOnboarding(): Promise<User> {
     throw new Error("Unauthorized: Missing Clerk authentication session context.");
   }
 
-  // Fetch email address from Clerk API to ensure it exists
-  const client = clerkClient();
-  const clerkUser = await client.users.getUser(userId);
-  const email =
-    clerkUser.emailAddresses.find((e) => e.id === clerkUser.primaryEmailAddressId)?.emailAddress ||
-    clerkUser.emailAddresses[0]?.emailAddress ||
-    "";
+  // Fetch Clerk snapshot and DB user in parallel
+  const [clerkUser, existingDbUser] = await Promise.all([
+    getClerkUserSnapshot(userId),
+    UserService.getUserByClerkId(userId),
+  ]);
+
+  const email = clerkUser?.email || existingDbUser?.email || "";
 
   if (!email) {
     throw new Error("Conflict: A verified email address must exist in Clerk to complete sign up.");
   }
 
-  let dbUser: User | null = await UserService.getUserByClerkId(userId);
+  let dbUser: User | null = existingDbUser;
   if (!dbUser) {
     console.log(`[Clerk Auth Sync] Registering new Clerk user during onboarding: ${userId}`);
 
@@ -111,22 +106,22 @@ export async function resolveOrCreateUserDuringOnboarding(): Promise<User> {
         email: userByEmail.email,
         created_at: userByEmail.created_at.toISOString(),
       };
-      const { serverCache } = await import("./server-cache");
       serverCache.set(`user:clerk:${userId}`, dbUser, 300);
     } else {
       dbUser = await UserService.createUser({ clerk_user_id: userId, email });
-      const { serverCache } = await import("./server-cache");
       serverCache.set(`user:clerk:${userId}`, dbUser, 300);
     }
 
     // Trigger welcome email via Resend if not already sent
-    if (!clerkUser.privateMetadata?.welcome_email_sent) {
+    if (clerkUser && !clerkUser.privateMetadata?.welcome_email_sent) {
       try {
+        const client = clerkClient();
         const name = [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ");
         await EmailService.sendWelcomeEmail(email, name || undefined);
         await client.users.updateUserMetadata(userId, {
           privateMetadata: { welcome_email_sent: true },
         });
+        markCachedWelcomeEmailSent(userId);
       } catch (emailErr) {
         console.error(`[Clerk Auth Sync] Error sending welcome email to ${email}:`, emailErr);
       }
@@ -145,7 +140,6 @@ export async function resolveOrCreateUserDuringOnboarding(): Promise<User> {
     };
 
     // Update cache
-    const { serverCache } = await import("./server-cache");
     serverCache.set(`user:clerk:${updated.clerk_user_id}`, dbUser, 300);
   }
 

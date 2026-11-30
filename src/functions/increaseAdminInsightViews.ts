@@ -44,6 +44,9 @@ export const increaseAdminInsightViews = createServerFn({ method: "POST" })
         select: { id: true, views: true, title: true },
       });
 
+      const { QuestionService } = await import("../services/question.service");
+      QuestionService.invalidateCaches();
+
       return {
         success: true,
         type: "question",
@@ -69,6 +72,9 @@ export const increaseAdminInsightViews = createServerFn({ method: "POST" })
         data: { views: { increment: amount } },
         select: { id: true, views: true, title: true },
       });
+
+      const { KnowledgeService } = await import("../services/knowledge.service");
+      KnowledgeService.invalidateCaches();
 
       return {
         success: true,

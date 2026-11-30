@@ -8,6 +8,7 @@ import {
 import { submitToIndexNow } from "../lib/indexnow.server";
 import { SITE_URL } from "../lib/seo";
 import { generateUniqueKnowledgeSlug, isUUID } from "../lib/slug";
+import { serverCache } from "../lib/server-cache";
 
 const SAFE_BUSINESS_SELECT = {
   id: true,
@@ -25,6 +26,11 @@ const SAFE_BUSINESS_SELECT = {
 };
 
 export class KnowledgeService {
+  static invalidateCaches(): void {
+    serverCache.deleteByPrefix("knowledge:list:");
+    serverCache.deleteByPrefix("knowledge:item:");
+  }
+
   /**
    * Publishes a new Knowledge Insight.
    * ONLY approved businesses can publish Knowledge Insights.
@@ -101,6 +107,7 @@ export class KnowledgeService {
         });
       }
 
+      KnowledgeService.invalidateCaches();
       return KnowledgeService.mapInsightModel(insight);
     } catch (error: any) {
       console.error(
@@ -118,97 +125,111 @@ export class KnowledgeService {
   static async getKnowledgeInsights(
     filters?: ListKnowledgeInsightsFilters,
   ): Promise<KnowledgeInsight[]> {
-    try {
-      const where: any = {};
+    const cacheKey = `knowledge:list:${JSON.stringify({
+      status: filters?.status || "published",
+      topic: filters?.topic || "All",
+      business_id: filters?.business_id || "",
+      search: filters?.search?.trim() || "",
+      sortBy: filters?.sortBy || "newest",
+      limit: filters?.limit ?? 100,
+      offset: filters?.offset ?? 0,
+    })}`;
 
-      // Filter by status (default is 'published'; 'archived' is hidden from normal list)
-      if (filters?.status && filters.status !== "all") {
-        where.status = filters.status;
-      } else if (!filters?.status) {
-        where.status = "published";
-      }
+    return await serverCache.getOrSet(cacheKey, 30, async () => {
+      try {
+        const where: any = {};
 
-      // Topic filter
-      if (filters?.topic && filters.topic !== "All") {
-        where.topic = filters.topic;
-      }
+        // Filter by status (default is 'published'; 'archived' is hidden from normal list)
+        if (filters?.status && filters.status !== "all") {
+          where.status = filters.status;
+        } else if (!filters?.status) {
+          where.status = "published";
+        }
 
-      // Specific business filter
-      if (filters?.business_id) {
-        where.business_id = filters.business_id;
-      }
+        // Topic filter
+        if (filters?.topic && filters.topic !== "All") {
+          where.topic = filters.topic;
+        }
 
-      // Keyword search across title, content, topic, and company name
-      if (filters?.search && filters.search.trim()) {
-        const query = filters.search.trim();
-        where.OR = [
-          { title: { contains: query, mode: "insensitive" } },
-          { content: { contains: query, mode: "insensitive" } },
-          { topic: { contains: query, mode: "insensitive" } },
-          { business: { company_name: { contains: query, mode: "insensitive" } } },
-        ];
-      }
+        // Specific business filter
+        if (filters?.business_id) {
+          where.business_id = filters.business_id;
+        }
 
-      const orderBy =
-        filters?.sortBy === "perspectives"
-          ? [
-              { views: "desc" as const },
-              { created_at: "desc" as const },
-            ]
-          : { created_at: "desc" as const };
+        // Keyword search across title, content, topic, and company name
+        if (filters?.search && filters.search.trim()) {
+          const query = filters.search.trim();
+          where.OR = [
+            { title: { contains: query, mode: "insensitive" } },
+            { content: { contains: query, mode: "insensitive" } },
+            { topic: { contains: query, mode: "insensitive" } },
+            { business: { company_name: { contains: query, mode: "insensitive" } } },
+          ];
+        }
 
-      const insights = await prisma.knowledgeInsight.findMany({
-        where,
-        include: {
-          business: {
-            select: SAFE_BUSINESS_SELECT,
+        const orderBy =
+          filters?.sortBy === "perspectives"
+            ? [
+                { views: "desc" as const },
+                { created_at: "desc" as const },
+              ]
+            : { created_at: "desc" as const };
+
+        const insights = await prisma.knowledgeInsight.findMany({
+          where,
+          include: {
+            business: {
+              select: SAFE_BUSINESS_SELECT,
+            },
           },
-        },
-        orderBy,
-        take: filters?.limit ?? 100,
-        skip: filters?.offset ?? 0,
-      });
+          orderBy,
+          take: filters?.limit ?? 100,
+          skip: filters?.offset ?? 0,
+        });
 
-      return insights.map(KnowledgeService.mapInsightModel);
-    } catch (error: any) {
-      console.error(
-        "[KnowledgeService.getKnowledgeInsights] Error:",
-        error,
-      );
-      throw new Error(error.message || "Failed to load knowledge insights");
-    }
+        return insights.map(KnowledgeService.mapInsightModel);
+      } catch (error: any) {
+        console.error(
+          "[KnowledgeService.getKnowledgeInsights] Error:",
+          error,
+        );
+        throw new Error(error.message || "Failed to load knowledge insights");
+      }
+    });
   }
 
   /**
    * Retrieves a single Knowledge Insight by ID or slug.
    */
   static async getKnowledgeInsightById(identifier: string): Promise<KnowledgeInsight> {
-    try {
-      const cleanIdentifier = (identifier || "").trim();
-      const isIdentifierUUID = isUUID(cleanIdentifier);
-      const insight = await prisma.knowledgeInsight.findFirst({
-        where: isIdentifierUUID
-          ? { OR: [{ id: cleanIdentifier }, { slug: cleanIdentifier }] }
-          : { slug: cleanIdentifier },
-        include: {
-          business: {
-            select: SAFE_BUSINESS_SELECT,
+    const cleanIdentifier = (identifier || "").trim();
+    return await serverCache.getOrSet(`knowledge:item:${cleanIdentifier}`, 30, async () => {
+      try {
+        const isIdentifierUUID = isUUID(cleanIdentifier);
+        const insight = await prisma.knowledgeInsight.findFirst({
+          where: isIdentifierUUID
+            ? { OR: [{ id: cleanIdentifier }, { slug: cleanIdentifier }] }
+            : { slug: cleanIdentifier },
+          include: {
+            business: {
+              select: SAFE_BUSINESS_SELECT,
+            },
           },
-        },
-      });
+        });
 
-      if (!insight) {
-        throw new Error("Knowledge insight not found");
+        if (!insight) {
+          throw new Error("Knowledge insight not found");
+        }
+
+        return KnowledgeService.mapInsightModel(insight);
+      } catch (error: any) {
+        console.error(
+          "[KnowledgeService.getKnowledgeInsightById] Error:",
+          error,
+        );
+        throw new Error(error.message || "Failed to get knowledge insight");
       }
-
-      return KnowledgeService.mapInsightModel(insight);
-    } catch (error: any) {
-      console.error(
-        "[KnowledgeService.getKnowledgeInsightById] Error:",
-        error,
-      );
-      throw new Error(error.message || "Failed to get knowledge insight");
-    }
+    });
   }
 
   /**
@@ -282,6 +303,7 @@ export class KnowledgeService {
         });
       }
 
+      KnowledgeService.invalidateCaches();
       return KnowledgeService.mapInsightModel(updated);
     } catch (error: any) {
       console.error(
@@ -342,6 +364,7 @@ export class KnowledgeService {
         );
       }
 
+      KnowledgeService.invalidateCaches();
       return KnowledgeService.mapInsightModel(archived);
     } catch (error: any) {
       console.error(
@@ -395,6 +418,7 @@ export class KnowledgeService {
         );
       }
 
+      KnowledgeService.invalidateCaches();
       return { success: true };
     } catch (error: any) {
       console.error(

@@ -2,9 +2,16 @@ import { prisma } from "../db/prisma.server";
 import { Interest, ExpressInterestDTO } from "../types";
 import { NotificationService } from "./notification.service";
 import { EmailService } from "./email.service";
-import { clerkClient } from "@clerk/tanstack-react-start/server";
+import { serverCache } from "../lib/server-cache";
+import { getClerkUserSnapshot } from "../lib/clerk-metadata.server";
 
 export class InterestService {
+  static invalidateCaches(): void {
+    serverCache.deleteByPrefix("interests:incoming:");
+    serverCache.deleteByPrefix("interests:sent:");
+    serverCache.deleteByPrefix("onboarding:status:");
+  }
+
   /**
    * Records interest from a business on an opportunity.
    */
@@ -66,12 +73,8 @@ export class InterestService {
 
       if (!receiverEmail && opportunity.business.owner?.clerk_user_id) {
         try {
-          const client = clerkClient();
-          const clerkUser = await client.users.getUser(opportunity.business.owner.clerk_user_id);
-          receiverEmail =
-            clerkUser.emailAddresses.find((e: any) => e.id === clerkUser.primaryEmailAddressId)?.emailAddress ||
-            clerkUser.emailAddresses[0]?.emailAddress ||
-            null;
+          const clerkUser = await getClerkUserSnapshot(opportunity.business.owner.clerk_user_id);
+          receiverEmail = clerkUser?.email || null;
         } catch (clerkErr) {
           console.error("[InterestService] Failed to resolve Clerk owner email:", clerkErr);
         }
@@ -137,6 +140,7 @@ export class InterestService {
             },
           });
 
+          InterestService.invalidateCaches();
           return {
             id: updated.id,
             opportunity_id: updated.opportunity_id,
@@ -209,6 +213,7 @@ export class InterestService {
         },
       });
 
+      InterestService.invalidateCaches();
       return {
         id: interest.id,
         opportunity_id: interest.opportunity_id,
@@ -254,6 +259,7 @@ export class InterestService {
         },
       });
 
+      InterestService.invalidateCaches();
       return {
         id: interest.id,
         opportunity_id: interest.opportunity_id,
@@ -360,6 +366,7 @@ export class InterestService {
         },
       });
 
+      InterestService.invalidateCaches();
       return {
         id: interest.id,
         opportunity_id: interest.opportunity_id,
@@ -424,6 +431,7 @@ export class InterestService {
         },
       });
 
+      InterestService.invalidateCaches();
       return {
         id: interest.id,
         opportunity_id: interest.opportunity_id,
@@ -453,57 +461,64 @@ export class InterestService {
   static async getIncomingForBusinessIds(businessIds: string[]) {
     try {
       if (!businessIds || businessIds.length === 0) return [];
-      const results = await prisma.interest.findMany({
-        where: {
-          opportunity: {
-            business_id: { in: businessIds },
-          },
-        },
-        include: {
-          requesting_business: {
-            include: {
-              owner: true,
+      const cacheKey = `interests:incoming:${[...businessIds].sort().join(",")}`;
+      return await serverCache.getOrSet(cacheKey, 5, async () => {
+        const results = await prisma.interest.findMany({
+          where: {
+            opportunity: {
+              business_id: { in: businessIds },
             },
           },
-          opportunity: {
-            include: {
-              business: {
-                include: {
-                  owner: true,
+          include: {
+            requesting_business: {
+              include: {
+                owner: {
+                  select: { id: true, email: true, name: true, handle: true },
                 },
               },
             },
-          },
-          exchange_proposals: {
-            orderBy: {
-              version: "desc",
+            opportunity: {
+              include: {
+                business: {
+                  include: {
+                    owner: {
+                      select: { id: true, email: true, name: true, handle: true },
+                    },
+                  },
+                },
+              },
             },
+            exchange_proposals: {
+              orderBy: {
+                version: "desc",
+              },
+            },
+            exchange_agreement: true,
+            contact_consents: true,
           },
-          exchange_agreement: true,
-          contact_consents: true,
-        },
-        orderBy: {
-          created_at: "desc",
-        },
-      });
+          orderBy: {
+            created_at: "desc",
+          },
+        });
 
-      // Server-side authorization check: Only reveal contact email if request is accepted
-      for (const item of results) {
-        if (item.status !== "accepted") {
-          if (item.requesting_business) {
-            item.requesting_business.contact_email = null;
-            if (item.requesting_business.owner) {
-              item.requesting_business.owner.email = null;
+        // Server-side authorization check: Only reveal contact email if request is accepted
+        for (const item of results) {
+          if (item.status !== "accepted") {
+            if (item.requesting_business) {
+              item.requesting_business.contact_email = null;
+              if (item.requesting_business.owner) {
+                item.requesting_business.owner.email = null;
+              }
             }
           }
         }
-      }
 
-      return results.map((item) => ({
-        ...item,
-        created_at: item.created_at ? item.created_at.toISOString() : new Date().toISOString(),
-        updated_at: item.updated_at ? item.updated_at.toISOString() : new Date().toISOString(),
-      }));
+        return results.map((item) => ({
+          ...item,
+          created_at: item.created_at ? item.created_at.toISOString() : new Date().toISOString(),
+          updated_at: item.updated_at ? item.updated_at.toISOString() : new Date().toISOString(),
+        }));
+      });
     } catch (error) {
       console.error("[InterestService.getIncomingForBusinessIds] Error:", error);
       throw error;
@@ -524,50 +539,55 @@ export class InterestService {
   static async getSentForBusinessIds(businessIds: string[]) {
     try {
       if (!businessIds || businessIds.length === 0) return [];
-      const results = await prisma.interest.findMany({
-        where: {
-          requesting_business_id: { in: businessIds },
-        },
-        include: {
-          opportunity: {
-            include: {
-              business: {
-                include: {
-                  owner: true,
+      const cacheKey = `interests:sent:${[...businessIds].sort().join(",")}`;
+      return await serverCache.getOrSet(cacheKey, 5, async () => {
+        const results = await prisma.interest.findMany({
+          where: {
+            requesting_business_id: { in: businessIds },
+          },
+          include: {
+            opportunity: {
+              include: {
+                business: {
+                  include: {
+                    owner: {
+                      select: { id: true, email: true, name: true, handle: true },
+                    },
+                  },
                 },
               },
             },
-          },
-          exchange_proposals: {
-            orderBy: {
-              version: "desc",
+            exchange_proposals: {
+              orderBy: {
+                version: "desc",
+              },
             },
+            exchange_agreement: true,
+            contact_consents: true,
           },
-          exchange_agreement: true,
-          contact_consents: true,
-        },
-        orderBy: {
-          created_at: "desc",
-        },
-      });
+          orderBy: {
+            created_at: "desc",
+          },
+        });
 
-      // Server-side authorization check: Only reveal target business email if request is accepted
-      for (const item of results) {
-        if (item.status !== "accepted") {
-          if (item.opportunity?.business) {
-            item.opportunity.business.contact_email = null;
-            if (item.opportunity.business.owner) {
-              item.opportunity.business.owner.email = null;
+        // Server-side authorization check: Only reveal target business email if request is accepted
+        for (const item of results) {
+          if (item.status !== "accepted") {
+            if (item.opportunity?.business) {
+              item.opportunity.business.contact_email = null;
+              if (item.opportunity.business.owner) {
+                item.opportunity.business.owner.email = null;
+              }
             }
           }
         }
-      }
 
-      return results.map((item) => ({
-        ...item,
-        created_at: item.created_at ? item.created_at.toISOString() : new Date().toISOString(),
-        updated_at: item.updated_at ? item.updated_at.toISOString() : new Date().toISOString(),
-      }));
+        return results.map((item) => ({
+          ...item,
+          created_at: item.created_at ? item.created_at.toISOString() : new Date().toISOString(),
+          updated_at: item.updated_at ? item.updated_at.toISOString() : new Date().toISOString(),
+        }));
+      });
     } catch (error) {
       console.error("[InterestService.getSentForBusinessIds] Error:", error);
       throw error;

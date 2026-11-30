@@ -457,27 +457,10 @@ export function InsightsIndexPage() {
       communityProfile?.type === "community_member" ||
       communityProfile?.type === "associate");
 
-  // Global counts & collections for stats calculation
-  const { data: allQuestionsForStats = [] } = useQuery<Question[]>({
-    queryKey: ["all-questions-stats"],
-    queryFn: async () => {
-      const data = await getQuestions({ data: {} });
-      return (data as Question[]) || [];
-    },
-    staleTime: 1000 * 60 * 2,
-  });
-
-  const { data: allKnowledgeForStats = [] } = useQuery<KnowledgeInsight[]>({
-    queryKey: ["all-knowledge-stats"],
-    queryFn: async () => {
-      const data = await getKnowledgeInsights({ data: { limit: 200 } });
-      return (data as KnowledgeInsight[]) || [];
-    },
-    staleTime: 1000 * 60 * 2,
-  });
-
-  const totalQuestionsCount = allQuestionsForStats.length;
-  const totalKnowledgeCount = allKnowledgeForStats.length;
+  const isDefaultQuestionsView =
+    selectedTopic === "All" && !appliedSearch.trim() && selectedSort === "newest";
+  const isDefaultKnowledgeView =
+    selectedTopic === "All" && !appliedSearch.trim() && selectedSort === "newest";
 
   // Filtered Questions Query
   const {
@@ -509,7 +492,7 @@ export function InsightsIndexPage() {
   } = useQuery<KnowledgeInsight[]>({
     queryKey: ["knowledge-list", selectedTopic, appliedSearch, selectedSort],
     queryFn: async () => {
-      const filterData: any = { limit: 100 };
+      const filterData: any = { limit: isDefaultKnowledgeView ? 200 : 100 };
       if (selectedTopic && selectedTopic !== "All") {
         filterData.topic = selectedTopic;
       }
@@ -524,6 +507,33 @@ export function InsightsIndexPage() {
     },
     staleTime: 1000 * 60 * 2,
   });
+
+  // Global counts & collections for stats calculation (reuse unfiltered default lists to avoid duplicate queries)
+  const { data: filteredStatsQuestions = [] } = useQuery<Question[]>({
+    queryKey: ["all-questions-stats"],
+    queryFn: async () => {
+      const data = await getQuestions({ data: {} });
+      return (data as Question[]) || [];
+    },
+    enabled: !isDefaultQuestionsView,
+    staleTime: 1000 * 60 * 2,
+  });
+
+  const { data: filteredStatsKnowledge = [] } = useQuery<KnowledgeInsight[]>({
+    queryKey: ["all-knowledge-stats"],
+    queryFn: async () => {
+      const data = await getKnowledgeInsights({ data: { limit: 200 } });
+      return (data as KnowledgeInsight[]) || [];
+    },
+    enabled: !isDefaultKnowledgeView,
+    staleTime: 1000 * 60 * 2,
+  });
+
+  const allQuestionsForStats = isDefaultQuestionsView ? questions : filteredStatsQuestions;
+  const allKnowledgeForStats = isDefaultKnowledgeView ? knowledgeList : filteredStatsKnowledge;
+
+  const totalQuestionsCount = allQuestionsForStats.length;
+  const totalKnowledgeCount = allKnowledgeForStats.length;
 
   const loading = activeTab === "questions" ? questionsLoading : knowledgeLoading;
 

@@ -469,6 +469,7 @@ export function OpportunitiesPage() {
             expires_at: opp.expires_at,
             promotion_status: opp.promotion_status || "none",
             logo_url: opp.business?.logo_url || null,
+            views: opp.views,
             parityScore: 92 + Math.floor(Math.random() * 8),
             exchangesCompleted: 15 + Math.floor(Math.random() * 35),
           };
@@ -521,8 +522,11 @@ export function OpportunitiesPage() {
     staleTime: 1000 * 60 * 5,
   });
 
-  // 4. React Query: Opportunity Views Batch
-  const allOppIds = useMemo(() => dbOpps.map((o) => o.id), [dbOpps]);
+  // 4. React Query: Opportunity Views Batch (only fetch IDs not already hydrated by listOpportunities)
+  const allOppIds = useMemo(
+    () => dbOpps.filter((o) => typeof o.views !== "number").map((o) => o.id),
+    [dbOpps],
+  );
   const { data: viewsMap = {} } = useQuery({
     queryKey: ["opportunity-views", allOppIds],
     queryFn: async () => {
@@ -531,7 +535,7 @@ export function OpportunitiesPage() {
       return res && typeof res === "object" ? res : {};
     },
     enabled: allOppIds.length > 0,
-    staleTime: 1000 * 30, // 30 seconds
+    staleTime: 1000 * 60 * 2,
   });
 
   // 5. React Query: Saved Opportunity Bookmarks
@@ -644,6 +648,7 @@ export function OpportunitiesPage() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["saved-opportunities", userId] });
+      queryClient.invalidateQueries({ queryKey: ["saved-opportunities-count", userId] });
     },
   });
 
@@ -664,6 +669,11 @@ export function OpportunitiesPage() {
         ...prev,
         [oppId]: totalViews,
       }),
+    );
+    queryClient.setQueryData<Opportunity[]>(["opportunities-feed"], (prev) =>
+      Array.isArray(prev)
+        ? prev.map((item) => (item.id === oppId ? { ...item, views: totalViews } : item))
+        : prev,
     );
   };
 

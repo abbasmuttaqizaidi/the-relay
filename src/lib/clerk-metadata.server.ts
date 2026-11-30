@@ -5,6 +5,8 @@ export interface CachedClerkUserSnapshot {
   email: string;
   firstName: string | null;
   lastName: string | null;
+  username?: string | null;
+  imageUrl?: string | null;
   publicMetadata: Record<string, any>;
   privateMetadata: Record<string, any>;
   unsafeMetadata: Record<string, any>;
@@ -29,6 +31,8 @@ function toSnapshot(clerkUser: any): CachedClerkUserSnapshot {
     email: getPrimaryEmail(clerkUser),
     firstName: clerkUser.firstName ?? null,
     lastName: clerkUser.lastName ?? null,
+    username: clerkUser.username ?? null,
+    imageUrl: clerkUser.imageUrl ?? null,
     publicMetadata: { ...(clerkUser.publicMetadata || {}) },
     privateMetadata: { ...(clerkUser.privateMetadata || {}) },
     unsafeMetadata: { ...(clerkUser.unsafeMetadata || {}) },
