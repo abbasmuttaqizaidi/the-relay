@@ -4,6 +4,7 @@ import { UserService } from "../services/user.service";
 import { updateCommunityProfileSchema, setUserTypeSchema } from "../validators";
 import { prisma } from "../db/prisma.server";
 import { serverCache } from "../lib/server-cache";
+import { updateClerkPublicMetadata } from "../lib/clerk-metadata.server";
 import { User } from "../types";
 
 async function resolveOrCreateUser(userId: string): Promise<User | null> {
@@ -163,13 +164,11 @@ export const saveCommunityProfile = createServerFn({ method: "POST" })
     });
 
     try {
-      const client = clerkClient();
-      await client.users.updateUserMetadata(authSession.userId, {
-        publicMetadata: {
-          role_selected: true,
-          account_type: "community_member",
-          onboarding_completed: true,
-        },
+      await updateClerkPublicMetadata(authSession.userId, {
+        role_selected: true,
+        account_type: "community_member",
+        profile_type: "community_member",
+        onboarding_completed: true,
       });
     } catch (metaErr) {
       console.error("[saveCommunityProfile] Failed to update Clerk metadata:", metaErr);
@@ -193,18 +192,12 @@ export const setUserAccountType = createServerFn({ method: "POST" })
 
     const updatedUser = await UserService.setUserType(user.id, data.type);
 
-    try {
-      const client = clerkClient();
-      await client.users.updateUserMetadata(authSession.userId, {
-        publicMetadata: {
-          role_selected: true,
-          account_type: data.type,
-          onboarding_completed: false,
-        },
-      });
-    } catch (metaErr) {
-      console.error("[setUserAccountType] Failed to update Clerk metadata:", metaErr);
-    }
+    await updateClerkPublicMetadata(authSession.userId, {
+      role_selected: true,
+      account_type: data.type,
+      profile_type: data.type,
+      onboarding_completed: false,
+    });
 
     return updatedUser;
   });

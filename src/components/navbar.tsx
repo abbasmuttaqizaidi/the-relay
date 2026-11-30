@@ -260,6 +260,12 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
 
   useEffect(() => {
     if (isLoaded && isSignedIn && !loadingOnboarding && !loadingCommunity) {
+      if (onboardingData?.isAuthenticated && !onboardingData.hasChosenRole) {
+        try {
+          localStorage.removeItem("relay_account_mode");
+        } catch (_) {}
+        return;
+      }
       const mode = hasBusiness ? "business" : resolvedIsCommunityMember ? "community_member" : "business";
       try {
         localStorage.setItem("relay_account_mode", mode);
@@ -269,7 +275,7 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
         localStorage.removeItem("relay_account_mode");
       } catch (_) {}
     }
-  }, [isLoaded, isSignedIn, loadingOnboarding, loadingCommunity, resolvedIsCommunityMember, hasBusiness]);
+  }, [isLoaded, isSignedIn, loadingOnboarding, loadingCommunity, onboardingData?.isAuthenticated, onboardingData?.hasChosenRole, resolvedIsCommunityMember, hasBusiness]);
 
   // 2. Incoming Proposals Query
   const { data: incomingRequests = [] } = useQuery({

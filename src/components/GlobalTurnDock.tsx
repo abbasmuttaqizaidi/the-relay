@@ -203,15 +203,16 @@ export function computeRequestWorkflow(req: any, currentBusinessId?: string) {
 }
 
 export function GlobalTurnDock() {
-  const { isSignedIn, isLoaded } = useAuth();
+  const { isSignedIn, isLoaded, userId } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   // 1. Fetch user onboarding & business info
   const { data: onboardingData } = useQuery({
-    queryKey: ["onboarding-status"],
+    queryKey: ["onboarding-status", userId],
     queryFn: async () => await checkOnboardingStatus(),
     enabled: Boolean(isLoaded && isSignedIn),
+    staleTime: 1000 * 60 * 1,
   });
 
   const currentBusinessId = onboardingData?.business?.id;

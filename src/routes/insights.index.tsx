@@ -421,16 +421,22 @@ export function InsightsIndexPage() {
   const { data: onboardingData } = useQuery({
     queryKey: ["onboarding-status", userId],
     queryFn: async () => {
+      if (!isSignedIn) return null;
       return await checkOnboardingStatus();
     },
-    enabled: !!isSignedIn,
+    enabled: Boolean(isLoaded && isSignedIn),
     staleTime: 1000 * 60 * 3,
   });
   const currentUserBusiness = (onboardingData?.business as Business) || null;
 
   // Strict role guard: if user is signed in but has not chosen role, locked to /get-started
   useEffect(() => {
-    if (isLoaded && isSignedIn && onboardingData && (!onboardingData.hasChosenRole || !onboardingData.userType)) {
+    if (
+      isLoaded &&
+      isSignedIn &&
+      onboardingData?.isAuthenticated &&
+      (!onboardingData.hasChosenRole || !onboardingData.userType)
+    ) {
       navigate({ to: "/get-started", replace: true });
     }
   }, [isLoaded, isSignedIn, onboardingData, navigate]);

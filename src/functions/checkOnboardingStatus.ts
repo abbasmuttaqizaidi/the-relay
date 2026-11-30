@@ -3,6 +3,11 @@ import { auth, clerkClient } from "@clerk/tanstack-react-start/server";
 import { UserService } from "../services/user.service";
 import { BusinessService } from "../services/business.service";
 import { EmailService } from "../services/email.service";
+import {
+  getClerkUserSnapshot,
+  markCachedWelcomeEmailSent,
+  updateClerkPublicMetadata,
+} from "../lib/clerk-metadata.server";
 
 export const checkOnboardingStatus = createServerFn({ method: "GET" })
   .handler(async () => {
@@ -16,30 +21,34 @@ export const checkOnboardingStatus = createServerFn({ method: "GET" })
           hasBusiness: false,
           dbUserExists: false,
           legalAckAccepted: false,
+          userType: null,
+          profile_type: null,
+          hasChosenRole: false,
+          onboardingCompleted: false,
         };
       }
 
       let legalAckAccepted = false;
       let email = "";
-      let clerkUser: any = null;
+      const clerkUser = await getClerkUserSnapshot(userId);
 
-      // 2. Fetch Clerk user and check if welcome email needs to be sent
-      try {
-        const client = clerkClient();
-        clerkUser = await client.users.getUser(userId);
-        email =
-          clerkUser.emailAddresses.find((e: any) => e.id === clerkUser.primaryEmailAddressId)?.emailAddress ||
-          clerkUser.emailAddresses[0]?.emailAddress ||
-          "";
+      // 2. Extract email, metadata, and dispatch welcome email on first visit if not already sent
+      if (clerkUser) {
+        email = clerkUser.email;
 
-        // Dispatch welcome email on first signup/visit if not already sent
-        if (email && !clerkUser.privateMetadata?.welcome_email_sent) {
-          const name = [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ");
-          await EmailService.sendWelcomeEmail(email, name || undefined);
-          await client.users.updateUserMetadata(userId, {
-            privateMetadata: { welcome_email_sent: true },
-          });
-          console.log(`[Welcome Email] Successfully dispatched welcome email to ${email} (${userId})`);
+        try {
+          if (email && !clerkUser.privateMetadata?.welcome_email_sent) {
+            const client = clerkClient();
+            const name = [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ");
+            await EmailService.sendWelcomeEmail(email, name || undefined);
+            await client.users.updateUserMetadata(userId, {
+              privateMetadata: { welcome_email_sent: true },
+            });
+            markCachedWelcomeEmailSent(userId);
+            console.log(`[Welcome Email] Successfully dispatched welcome email to ${email} (${userId})`);
+          }
+        } catch (emailErr) {
+          console.error("[checkOnboardingStatus] Welcome email check error:", emailErr);
         }
 
         if (
@@ -49,8 +58,6 @@ export const checkOnboardingStatus = createServerFn({ method: "GET" })
         ) {
           legalAckAccepted = true;
         }
-      } catch (emailErr) {
-        console.error("[checkOnboardingStatus] Welcome email check error:", emailErr);
       }
 
       // 3. Check if the user is registered in the database Users table (or resolve by email)
@@ -142,12 +149,9 @@ export const checkOnboardingStatus = createServerFn({ method: "GET" })
         // Sync Clerk metadata if missing
         if (clerkUser && !clerkUser.publicMetadata?.legal_ack_accepted) {
           try {
-            const client = clerkClient();
-            await client.users.updateUserMetadata(userId, {
-              publicMetadata: {
-                legal_ack_accepted: true,
-                legal_ack_accepted_at: new Date().toISOString(),
-              },
+            await updateClerkPublicMetadata(userId, {
+              legal_ack_accepted: true,
+              legal_ack_accepted_at: new Date().toISOString(),
             });
           } catch (_) {}
         }
@@ -193,7 +197,11 @@ export const checkOnboardingStatus = createServerFn({ method: "GET" })
 
       // If role has not been chosen yet, userType / profile_type MUST STRICTLY be null!
       const userType: "business" | "community_member" | null = hasChosenRole
-        ? ((clerkMeta.profile_type || clerkMeta.account_type || (hasBusiness ? "business" : dbUser?.type === "community_member" ? "community_member" : "business")) as any)
+        ? hasBusiness
+          ? "business"
+          : ((clerkMeta.profile_type ||
+              clerkMeta.account_type ||
+              (dbUser?.type === "community_member" ? "community_member" : "business")) as any)
         : null;
 
       let onboardingCompleted = false;

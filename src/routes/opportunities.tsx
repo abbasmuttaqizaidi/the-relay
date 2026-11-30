@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect, isRedirect } from "@tanstack/react-router";
 import { checkOnboardingStatus } from "@/functions/checkOnboardingStatus";
 
 export const Route = createFileRoute("/opportunities")({
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/opportunities")({
         throw redirect({ to: "/insights", replace: true });
       }
     } catch (err) {
-      if (err && typeof err === "object" && "to" in err) {
+      if (isRedirect(err)) {
         throw err;
       }
     }

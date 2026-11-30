@@ -388,7 +388,7 @@ export class BusinessService {
     serverCache.delete(`business:owner:${ownerUserId}`);
   }
 
-  private static mapBusinessModel(business: any): Business {
+  static mapBusinessModel(business: any): Business {
     return {
       id: business.id,
       owner_user_id: business.owner_user_id,

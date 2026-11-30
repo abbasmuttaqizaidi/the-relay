@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect, isRedirect, useNavigate } from '@tanstack/react-router';
 import { useAuth } from '@clerk/tanstack-react-start';
 import { checkOnboardingStatus } from '@/functions/checkOnboardingStatus';
 import {
@@ -37,7 +37,7 @@ export const Route = createFileRoute('/solutions')({
         });
       }
     } catch (err) {
-      if (err && typeof err === 'object' && 'to' in err) {
+      if (isRedirect(err)) {
         throw err;
       }
     }

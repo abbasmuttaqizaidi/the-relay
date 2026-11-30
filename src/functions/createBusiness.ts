@@ -44,14 +44,12 @@ export const createBusiness = createServerFn({ method: "POST" })
 
     if (user.clerk_user_id) {
       try {
-        const { clerkClient } = await import("@clerk/tanstack-react-start/server");
-        const client = clerkClient();
-        await client.users.updateUserMetadata(user.clerk_user_id, {
-          publicMetadata: {
-            role_selected: true,
-            account_type: "business",
-            onboarding_completed: true,
-          },
+        const { updateClerkPublicMetadata } = await import("../lib/clerk-metadata.server");
+        await updateClerkPublicMetadata(user.clerk_user_id, {
+          role_selected: true,
+          account_type: "business",
+          profile_type: "business",
+          onboarding_completed: true,
         });
       } catch (metaErr) {
         console.error("[createBusiness] Failed to update Clerk metadata:", metaErr);

@@ -1,7 +1,8 @@
-import { createFileRoute, useNavigate, redirect } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, redirect, isRedirect } from "@tanstack/react-router";
 import { useAuth, useClerk } from "@clerk/tanstack-react-start";
-import { useState, useEffect } from "react";
-import { Building2, User, ArrowRight, Loader2, ShieldCheck, Sparkles } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Building2, User, ArrowRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { checkOnboardingStatus } from "../functions/checkOnboardingStatus";
 import { setUserAccountType } from "../functions/communityProfile";
@@ -35,7 +36,7 @@ export const Route = createFileRoute("/get-started")({
 
       return { status };
     } catch (err) {
-      if (err && typeof err === "object" && "to" in err) {
+      if (isRedirect(err)) {
         throw err;
       }
       return { status: null };
@@ -51,45 +52,61 @@ export const Route = createFileRoute("/get-started")({
 });
 
 function GetStartedPage() {
-  const { isSignedIn, isLoaded } = useAuth();
+  const { isSignedIn, isLoaded, userId } = useAuth();
   const clerk = useClerk();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [selectedRole, setSelectedRole] = useState<"business" | "community_member" | null>(null);
   const [loading, setLoading] = useState(false);
+  const isSelectingRef = useRef(false);
 
-  // Background verification guard: keeps route secure without blocking card render
+  // Share the React Query onboarding-status cache with AppLayout instead of firing duplicate calls
+  const { data: onboardingStatus } = useQuery({
+    queryKey: ["onboarding-status", userId],
+    queryFn: async () => {
+      if (!isSignedIn) return null;
+      return await checkOnboardingStatus();
+    },
+    enabled: Boolean(isLoaded && isSignedIn),
+    staleTime: 1000 * 60 * 1,
+  });
+
+  // Redirect guard when user is signed out or already has a persisted role
   useEffect(() => {
-    if (isLoaded && isSignedIn) {
-      checkOnboardingStatus()
-        .then((status) => {
-          if (!status?.hasChosenRole || !status?.userType) {
-            // Role is strictly unchosen: stay on /get-started
-            return;
-          }
+    if (!isLoaded || isSelectingRef.current) return;
 
-          if (status.userType === "business") {
-            if (!status.hasBusiness) {
-              navigate({ to: "/onboarding", replace: true });
-            } else {
-              navigate({ to: "/opportunities", replace: true });
-            }
-          } else if (status.userType === "community_member") {
-            navigate({ to: "/insights", replace: true });
-          }
-        })
-        .catch(() => {});
-    } else if (isLoaded && !isSignedIn) {
+    if (!isSignedIn) {
       navigate({ to: "/login", replace: true });
+      return;
     }
-  }, [isLoaded, isSignedIn, navigate]);
+
+    if (!onboardingStatus?.isAuthenticated || !onboardingStatus.hasChosenRole || !onboardingStatus.userType) {
+      return;
+    }
+
+    if (onboardingStatus.userType === "business") {
+      if (!onboardingStatus.hasBusiness) {
+        navigate({ to: "/onboarding", replace: true });
+      } else {
+        navigate({ to: "/opportunities", replace: true });
+      }
+    } else if (onboardingStatus.userType === "community_member") {
+      navigate({ to: "/insights", replace: true });
+    }
+  }, [isLoaded, isSignedIn, onboardingStatus, navigate]);
 
   const handleSelectRole = async (role: "business" | "community_member") => {
-    if (loading) return;
+    if (loading || isSelectingRef.current) return;
+    isSelectingRef.current = true;
     setSelectedRole(role);
     setLoading(true);
 
     try {
-      await setUserAccountType({ data: { type: role } });
+      const updatedUser = await setUserAccountType({ data: { type: role } });
+
+      // Cancel any in-flight onboarding-status fetch so a stale pre-selection response
+      // cannot overwrite the updated role cache and bounce the user back to /get-started.
+      await queryClient.cancelQueries({ queryKey: ["onboarding-status"] });
 
       if (typeof window !== "undefined") {
         try {
@@ -97,14 +114,33 @@ function GetStartedPage() {
         } catch {}
       }
 
+      const nextStatus = (prev: any) => ({
+        ...(prev || {}),
+        isAuthenticated: true,
+        dbUserExists: true,
+        hasChosenRole: true,
+        userType: role,
+        profile_type: role,
+        onboardingCompleted: false,
+      });
+
+      if (userId) {
+        queryClient.setQueryData(["onboarding-status", userId], nextStatus);
+        if (updatedUser) {
+          queryClient.setQueryData(["community-profile", userId], updatedUser);
+        }
+      }
+      queryClient.setQueryData(["onboarding-status"], nextStatus);
+
       if (role === "business") {
-        navigate({ to: "/onboarding" });
+        navigate({ to: "/onboarding", replace: true });
       } else {
-        navigate({ to: "/insights" });
+        navigate({ to: "/insights", replace: true });
       }
     } catch (err: any) {
       console.error("[GetStarted] Role selection error:", err);
       toast.error(err?.message || "Failed to initialize role. Please try again.");
+      isSelectingRef.current = false;
       setLoading(false);
       setSelectedRole(null);
     }

@@ -280,14 +280,17 @@ function AppLayout() {
   const isUnchosenRole = Boolean(
     isSignedIn &&
       !onboardingLoading &&
-      onboardingData &&
-      (!onboardingData.hasChosenRole || !onboardingData.userType)
+      onboardingData?.isAuthenticated &&
+      (!onboardingData.hasChosenRole || !onboardingData.userType) &&
+      cachedAccountMode !== "business" &&
+      cachedAccountMode !== "community_member"
   );
 
   useEffect(() => {
     if (isUnchosenRole) {
       const isAllowedRoute =
         location.pathname === "/get-started" ||
+        (location.pathname === "/onboarding" && (cachedAccountMode === "business" || onboardingData?.userType === "business")) ||
         location.pathname.startsWith("/auth") ||
         location.pathname.startsWith("/login") ||
         location.pathname.startsWith("/signup");
@@ -296,7 +299,7 @@ function AppLayout() {
         navigate({ to: "/get-started", replace: true });
       }
     }
-  }, [isUnchosenRole, location.pathname, navigate]);
+  }, [isUnchosenRole, cachedAccountMode, onboardingData, location.pathname, navigate]);
 
   if (isSigningOut) {
     return (
@@ -313,6 +316,7 @@ function AppLayout() {
   if (
     isUnchosenRole &&
     location.pathname !== "/get-started" &&
+    !(location.pathname === "/onboarding" && (cachedAccountMode === "business" || onboardingData?.userType === "business")) &&
     !location.pathname.startsWith("/auth") &&
     !location.pathname.startsWith("/login") &&
     !location.pathname.startsWith("/signup")

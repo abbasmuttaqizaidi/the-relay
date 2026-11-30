@@ -306,10 +306,14 @@ function OnboardingPage() {
       }
 
       try {
-        const res = await checkOnboardingStatus();
+        const res = await queryClient.fetchQuery({
+          queryKey: ["onboarding-status", userId],
+          queryFn: async () => await checkOnboardingStatus(),
+          staleTime: 1000 * 60 * 1,
+        });
         if (!isMounted) return;
 
-        if (res && !res.hasChosenRole) {
+        if (res?.isAuthenticated && !res.hasChosenRole) {
           navigate({ to: "/get-started", replace: true });
           return;
         }

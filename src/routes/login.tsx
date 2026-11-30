@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate, redirect, useSearch } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, redirect, isRedirect, useSearch } from "@tanstack/react-router";
 import { SignIn, useAuth } from "@clerk/tanstack-react-start";
 import { useEffect, useMemo } from "react";
 import { Loader2 } from "lucide-react";
@@ -32,7 +32,7 @@ export const Route = createFileRoute("/login")({
         });
       }
     } catch (err) {
-      if (err && typeof err === "object" && "to" in err) {
+      if (isRedirect(err)) {
         throw err;
       }
     }

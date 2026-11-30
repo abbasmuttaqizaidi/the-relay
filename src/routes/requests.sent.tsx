@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, redirect, isRedirect } from "@tanstack/react-router";
 import { useAuth } from "@clerk/tanstack-react-start";
 import { isSigningOutActive } from "@/lib/logout";
 import { useEffect, useState } from "react";
@@ -52,7 +52,7 @@ export const Route = createFileRoute("/requests/sent")({
         throw redirect({ to: "/insights", replace: true });
       }
     } catch (err) {
-      if (err && typeof err === "object" && "to" in err) {
+      if (isRedirect(err)) {
         throw err;
       }
     }

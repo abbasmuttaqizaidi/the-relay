@@ -91,7 +91,7 @@ const STAGES = [
 function NetworkDirectoryPage() {
   const { q, industry, stage, status } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const { isSignedIn, isLoaded } = useAuth();
+  const { isSignedIn, isLoaded, userId } = useAuth();
 
   const [searchInput, setSearchInput] = useState(q);
   const [selectedBiz, setSelectedBiz] = useState<any | null>(null);
@@ -99,12 +99,13 @@ function NetworkDirectoryPage() {
 
   // Guard against Community Member access
   const { data: onboardingData } = useQuery({
-    queryKey: ["onboarding-status"],
+    queryKey: ["onboarding-status", userId],
     queryFn: async () => {
       if (!isSignedIn) return null;
       return await checkOnboardingStatus();
     },
     enabled: Boolean(isLoaded && isSignedIn),
+    staleTime: 1000 * 60 * 1,
   });
 
   useEffect(() => {
