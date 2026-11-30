@@ -1,17 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import logoUrl from "../../assets/icons/white-transparent-horizontal.png";
+import { createSeoMeta } from "../lib/seo";
 
 export const Route = createFileRoute("/privacy")({
-  head: () => ({
-    meta: [
-      { title: "Privacy Policy — The Relay" },
-      {
-        name: "description",
-        content: "Data Protection, Bilateral Confidentiality & Privacy Policy for The Relay.",
-      },
-    ],
-  }),
+  head: () =>
+    createSeoMeta({
+      title: "Privacy Policy — The Relay",
+      description:
+        "Data Protection, OAuth Identity Handling, Bilateral Confidentiality & Privacy Policy for The Relay.",
+      path: "/privacy",
+    }),
   component: PrivacyPage,
 });
 
@@ -73,6 +72,46 @@ function PrivacyPage() {
                 transparency.
               </p>
             </section>
+
+            <section className="space-y-2">
+              <h2 className="text-lg font-bold text-slate-900 font-display">
+                4. Authentication &amp; Google Identity Providers
+              </h2>
+              <p className="text-slate-600">
+                Authentication is managed via Clerk, including email verification and Google OAuth /
+                Google One Tap sign-in. When you sign in with Google, we only receive your verified
+                identity credentials (name, primary email address, and profile avatar) strictly to
+                create your session and verify corporate identity. We do not request access to your
+                Gmail messages, contacts, calendar, or Google Drive files.
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="text-lg font-bold text-slate-900 font-display">
+                5. Data Retention &amp; Account Deletion
+              </h2>
+              <p className="text-slate-600">
+                We retain account, company profile, and bilateral exchange records only while your
+                account remains active or as required to enforce ratified exchange covenants and
+                legal compliance obligations. You can update profile details in account settings or
+                request account removal at any time through our governance and support channels.
+              </p>
+            </section>
+          </div>
+
+          <div className="pt-8 mt-8 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4 text-xs font-mono text-slate-500">
+            <div className="flex items-center gap-4">
+              <Link to="/terms" className="hover:text-slate-950 underline underline-offset-4">
+                Terms of Service
+              </Link>
+              <Link
+                to="/trust-and-safety"
+                className="hover:text-slate-950 underline underline-offset-4"
+              >
+                Trust &amp; Safety
+              </Link>
+            </div>
+            <span>The Relay Privacy Framework</span>
           </div>
         </div>
       </div>

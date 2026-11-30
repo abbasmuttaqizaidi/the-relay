@@ -997,6 +997,16 @@ export function CorePillarsPage() {
                     About The Relay
                   </Link>
                 </li>
+                <li>
+                  <Link to="/privacy" className="hover:text-[#171F2C] transition-colors">
+                    Privacy Policy
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/terms" className="hover:text-[#171F2C] transition-colors">
+                    Terms of Service
+                  </Link>
+                </li>
               </ul>
             </div>
           </div>

@@ -8,6 +8,8 @@ export const PUBLIC_STATIC_ROUTES = new Set<string>([
   ...STATIC_CANONICAL_ROUTES,
   "/network",
   "/eight-step-journey",
+  "/privacy-policy",
+  "/terms-of-service",
 ]);
 
 /**

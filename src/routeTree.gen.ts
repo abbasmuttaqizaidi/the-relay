@@ -41,6 +41,7 @@ import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OpportunitiesRouteImport } from './routes/opportunities'
 import { Route as PostRouteImport } from './routes/post'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ProposalsRouteImport } from './routes/proposals'
 import { Route as QueryRelayRouteImport } from './routes/query-relay'
@@ -52,6 +53,7 @@ import { Route as SignupRouteImport } from './routes/signup'
 import { Route as SolutionsRouteImport } from './routes/solutions'
 import { Route as SsoCallbackRouteImport } from './routes/sso-callback'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as TermsOfServiceRouteImport } from './routes/terms-of-service'
 import { Route as TrustAndSafetyRouteImport } from './routes/trust-and-safety'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as WhatToDoWithUnqualifiedLeadsRouteImport } from './routes/what-to-do-with-unqualified-leads'
@@ -239,6 +241,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
+  id: '/privacy-policy',
+  path: '/privacy-policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -292,6 +299,11 @@ const SsoCallbackRoute = SsoCallbackRouteImport.update({
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsOfServiceRoute = TermsOfServiceRouteImport.update({
+  id: '/terms-of-service',
+  path: '/terms-of-service',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TrustAndSafetyRoute = TrustAndSafetyRouteImport.update({
@@ -439,6 +451,7 @@ export interface FileRoutesByFullPath {
   '/opportunities': typeof OpportunitiesRouteWithChildren
   '/post': typeof PostRoute
   '/privacy': typeof PrivacyRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
   '/profile': typeof ProfileRoute
   '/proposals': typeof ProposalsRoute
   '/query-relay': typeof QueryRelayRoute
@@ -450,6 +463,7 @@ export interface FileRoutesByFullPath {
   '/solutions': typeof SolutionsRoute
   '/sso-callback': typeof SsoCallbackRoute
   '/terms': typeof TermsRoute
+  '/terms-of-service': typeof TermsOfServiceRoute
   '/trust-and-safety': typeof TrustAndSafetyRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/what-to-do-with-unqualified-leads': typeof WhatToDoWithUnqualifiedLeadsRoute
@@ -504,6 +518,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingRoute
   '/post': typeof PostRoute
   '/privacy': typeof PrivacyRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
   '/profile': typeof ProfileRoute
   '/proposals': typeof ProposalsRoute
   '/query-relay': typeof QueryRelayRoute
@@ -515,6 +530,7 @@ export interface FileRoutesByTo {
   '/solutions': typeof SolutionsRoute
   '/sso-callback': typeof SsoCallbackRoute
   '/terms': typeof TermsRoute
+  '/terms-of-service': typeof TermsOfServiceRoute
   '/trust-and-safety': typeof TrustAndSafetyRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/what-to-do-with-unqualified-leads': typeof WhatToDoWithUnqualifiedLeadsRoute
@@ -572,6 +588,7 @@ export interface FileRoutesById {
   '/opportunities': typeof OpportunitiesRouteWithChildren
   '/post': typeof PostRoute
   '/privacy': typeof PrivacyRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
   '/profile': typeof ProfileRoute
   '/proposals': typeof ProposalsRoute
   '/query-relay': typeof QueryRelayRoute
@@ -583,6 +600,7 @@ export interface FileRoutesById {
   '/solutions': typeof SolutionsRoute
   '/sso-callback': typeof SsoCallbackRoute
   '/terms': typeof TermsRoute
+  '/terms-of-service': typeof TermsOfServiceRoute
   '/trust-and-safety': typeof TrustAndSafetyRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/what-to-do-with-unqualified-leads': typeof WhatToDoWithUnqualifiedLeadsRoute
@@ -641,6 +659,7 @@ export interface FileRouteTypes {
     | '/opportunities'
     | '/post'
     | '/privacy'
+    | '/privacy-policy'
     | '/profile'
     | '/proposals'
     | '/query-relay'
@@ -652,6 +671,7 @@ export interface FileRouteTypes {
     | '/solutions'
     | '/sso-callback'
     | '/terms'
+    | '/terms-of-service'
     | '/trust-and-safety'
     | '/unsubscribe'
     | '/what-to-do-with-unqualified-leads'
@@ -706,6 +726,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/post'
     | '/privacy'
+    | '/privacy-policy'
     | '/profile'
     | '/proposals'
     | '/query-relay'
@@ -717,6 +738,7 @@ export interface FileRouteTypes {
     | '/solutions'
     | '/sso-callback'
     | '/terms'
+    | '/terms-of-service'
     | '/trust-and-safety'
     | '/unsubscribe'
     | '/what-to-do-with-unqualified-leads'
@@ -773,6 +795,7 @@ export interface FileRouteTypes {
     | '/opportunities'
     | '/post'
     | '/privacy'
+    | '/privacy-policy'
     | '/profile'
     | '/proposals'
     | '/query-relay'
@@ -784,6 +807,7 @@ export interface FileRouteTypes {
     | '/solutions'
     | '/sso-callback'
     | '/terms'
+    | '/terms-of-service'
     | '/trust-and-safety'
     | '/unsubscribe'
     | '/what-to-do-with-unqualified-leads'
@@ -841,6 +865,7 @@ export interface RootRouteChildren {
   OpportunitiesRoute: typeof OpportunitiesRouteWithChildren
   PostRoute: typeof PostRoute
   PrivacyRoute: typeof PrivacyRoute
+  PrivacyPolicyRoute: typeof PrivacyPolicyRoute
   ProfileRoute: typeof ProfileRoute
   ProposalsRoute: typeof ProposalsRoute
   QueryRelayRoute: typeof QueryRelayRoute
@@ -852,6 +877,7 @@ export interface RootRouteChildren {
   SolutionsRoute: typeof SolutionsRoute
   SsoCallbackRoute: typeof SsoCallbackRoute
   TermsRoute: typeof TermsRoute
+  TermsOfServiceRoute: typeof TermsOfServiceRoute
   TrustAndSafetyRoute: typeof TrustAndSafetyRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
   WhatToDoWithUnqualifiedLeadsRoute: typeof WhatToDoWithUnqualifiedLeadsRoute
@@ -1094,6 +1120,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy-policy': {
+      id: '/privacy-policy'
+      path: '/privacy-policy'
+      fullPath: '/privacy-policy'
+      preLoaderRoute: typeof PrivacyPolicyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile': {
       id: '/profile'
       path: '/profile'
@@ -1169,6 +1202,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms-of-service': {
+      id: '/terms-of-service'
+      path: '/terms-of-service'
+      fullPath: '/terms-of-service'
+      preLoaderRoute: typeof TermsOfServiceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/trust-and-safety': {
@@ -1406,6 +1446,7 @@ const rootRouteChildren: RootRouteChildren = {
   OpportunitiesRoute: OpportunitiesRouteWithChildren,
   PostRoute: PostRoute,
   PrivacyRoute: PrivacyRoute,
+  PrivacyPolicyRoute: PrivacyPolicyRoute,
   ProfileRoute: ProfileRoute,
   ProposalsRoute: ProposalsRoute,
   QueryRelayRoute: QueryRelayRoute,
@@ -1417,6 +1458,7 @@ const rootRouteChildren: RootRouteChildren = {
   SolutionsRoute: SolutionsRoute,
   SsoCallbackRoute: SsoCallbackRoute,
   TermsRoute: TermsRoute,
+  TermsOfServiceRoute: TermsOfServiceRoute,
   TrustAndSafetyRoute: TrustAndSafetyRoute,
   UnsubscribeRoute: UnsubscribeRoute,
   WhatToDoWithUnqualifiedLeadsRoute: WhatToDoWithUnqualifiedLeadsRoute,

@@ -234,7 +234,17 @@ export function LegalAcknowledgementModal({
               className="mt-0.5 shrink-0"
             />
             <span className="text-[11px] sm:text-[11.5px] text-slate-700 leading-tight">
-              I have read and agree to the Relay Terms of Service. <span className="text-red-500">*</span>
+              I have read and agree to the{" "}
+              <a
+                href="/terms"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="font-medium text-slate-900 underline underline-offset-2 hover:text-slate-700"
+              >
+                Relay Terms of Service
+              </a>
+              . <span className="text-red-500">*</span>
             </span>
           </label>
 
@@ -247,7 +257,17 @@ export function LegalAcknowledgementModal({
               className="mt-0.5 shrink-0"
             />
             <span className="text-[11px] sm:text-[11.5px] text-slate-700 leading-tight">
-              I acknowledge the Relay Privacy Policy and understand how Relay processes personal data. <span className="text-red-500">*</span>
+              I acknowledge the{" "}
+              <a
+                href="/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="font-medium text-slate-900 underline underline-offset-2 hover:text-slate-700"
+              >
+                Relay Privacy Policy
+              </a>{" "}
+              and understand how Relay processes personal data. <span className="text-red-500">*</span>
             </span>
           </label>
 

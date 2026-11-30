@@ -221,7 +221,7 @@ export function SignInPage() {
           </div>
 
           {/* Right Column (Mobile & Desktop: Centered and Fully Responsive) */}
-          <div className="w-full lg:col-span-5 flex flex-col items-center justify-center max-w-[420px] mx-auto">
+          <div className="w-full lg:col-span-5 flex flex-col items-center justify-center max-w-[420px] mx-auto gap-4">
             <SignIn
               routing="path"
               path="/login"
@@ -231,6 +231,17 @@ export function SignInPage() {
               signUpFallbackRedirectUrl={explicitRedirect || "/auth/callback"}
               appearance={clerkAppearance}
             />
+            <p className="text-[11px] text-slate-500 text-center leading-relaxed px-2">
+              By signing in, you agree to The Relay&apos;s{" "}
+              <Link to="/terms" className="text-slate-800 hover:text-slate-950 underline underline-offset-2 font-medium">
+                Terms of Service
+              </Link>{" "}
+              and{" "}
+              <Link to="/privacy" className="text-slate-800 hover:text-slate-950 underline underline-offset-2 font-medium">
+                Privacy Policy
+              </Link>
+              .
+            </p>
           </div>
         </div>
       </main>

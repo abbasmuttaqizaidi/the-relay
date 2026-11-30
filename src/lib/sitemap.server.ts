@@ -8,6 +8,8 @@ export const STATIC_CANONICAL_ROUTES = [
   "/8-step-journey",
   "/core-pillars",
   "/trust-and-safety",
+  "/privacy",
+  "/terms",
   "/faq",
   "/b2b-opportunity-exchange",
   "/b2b-lead-exchange",

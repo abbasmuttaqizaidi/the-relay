@@ -277,7 +277,7 @@ export function SignUpPage() {
           </div>
 
           {/* Right Column: Centered SignUp Container */}
-          <div className="w-full lg:col-span-5 flex flex-col items-center justify-center max-w-[440px] mx-auto">
+          <div className="w-full lg:col-span-5 flex flex-col items-center justify-center max-w-[440px] mx-auto gap-4">
             <SignUp
               routing="path"
               path="/signup"
@@ -288,6 +288,17 @@ export function SignUpPage() {
               signInFallbackRedirectUrl={redirectTarget}
               appearance={clerkAppearance}
             />
+            <p className="text-[11px] text-slate-500 text-center leading-relaxed px-2">
+              By applying or continuing, you agree to The Relay&apos;s{" "}
+              <Link to="/terms" className="text-slate-800 hover:text-slate-950 underline underline-offset-2 font-medium">
+                Terms of Service
+              </Link>{" "}
+              and{" "}
+              <Link to="/privacy" className="text-slate-800 hover:text-slate-950 underline underline-offset-2 font-medium">
+                Privacy Policy
+              </Link>
+              .
+            </p>
           </div>
         </div>
       </main>

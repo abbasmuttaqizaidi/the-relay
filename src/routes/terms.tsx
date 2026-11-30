@@ -1,17 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import logoUrl from "../../assets/icons/white-transparent-horizontal.png";
+import { createSeoMeta } from "../lib/seo";
 
 export const Route = createFileRoute("/terms")({
-  head: () => ({
-    meta: [
-      { title: "Terms of Service — The Relay" },
-      {
-        name: "description",
-        content: "Terms of Service and Bilateral Exchange Covenant for The Relay B2B Network.",
-      },
-    ],
-  }),
+  head: () =>
+    createSeoMeta({
+      title: "Terms of Service — The Relay",
+      description:
+        "Terms of Service, Clearance Standards & Bilateral Exchange Covenant for The Relay B2B Network.",
+      path: "/terms",
+    }),
   component: TermsPage,
 });
 
@@ -87,6 +86,21 @@ function TermsPage() {
                 workflow.
               </p>
             </section>
+          </div>
+
+          <div className="pt-8 mt-8 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4 text-xs font-mono text-slate-500">
+            <div className="flex items-center gap-4">
+              <Link to="/privacy" className="hover:text-slate-950 underline underline-offset-4">
+                Privacy Policy
+              </Link>
+              <Link
+                to="/trust-and-safety"
+                className="hover:text-slate-950 underline underline-offset-4"
+              >
+                Trust &amp; Safety
+              </Link>
+            </div>
+            <span>The Relay Protocol Terms</span>
           </div>
         </div>
       </div>

@@ -1440,8 +1440,11 @@ function OnboardingPage() {
                   <Link to="/protocol" className="hover:text-[#9d4300] transition-colors">
                     Exchange Protocol
                   </Link>
+                  <Link to="/privacy" className="hover:text-[#9d4300] transition-colors">
+                    Privacy Policy
+                  </Link>
                   <Link to="/terms" className="hover:text-[#9d4300] transition-colors">
-                    Privacy Framework
+                    Terms of Service
                   </Link>
                 </div>
               </div>

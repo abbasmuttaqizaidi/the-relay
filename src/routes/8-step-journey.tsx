@@ -977,6 +977,12 @@ export function EightStepJourneyPage() {
               <Link to="/opportunities" className="text-xs text-[#64748B] hover:text-[#171F2C] transition-colors">
                 Live Opportunities
               </Link>
+              <Link to="/privacy" className="text-xs text-[#64748B] hover:text-[#171F2C] transition-colors">
+                Privacy Policy
+              </Link>
+              <Link to="/terms" className="text-xs text-[#64748B] hover:text-[#171F2C] transition-colors">
+                Terms of Service
+              </Link>
             </div>
           </div>
           <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#64748B]">

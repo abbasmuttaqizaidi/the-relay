@@ -26,6 +26,7 @@ import { GlobalAssociationBanner } from "@/components/association/GlobalAssociat
 import { CommunityMemberBanner } from "@/components/community/CommunityMemberBanner";
 import { BusinessAssociationModal } from "@/components/association/BusinessAssociationModal";
 import { SwitchProfileModal } from "@/components/profile/SwitchProfileModal";
+import { RelayGoogleOneTap } from "@/components/RelayGoogleOneTap";
 import { useIsSigningOut, isSigningOutActive } from "@/lib/logout";
 import { Loader2 } from "lucide-react";
 import logoUrl from "../../assets/icons/white-transparent-horizontal.png";
@@ -376,6 +377,7 @@ function AppLayout() {
       {isSignedIn && <SwitchProfileModal />}
       {isSignedIn && <GlobalTurnDock />}
       {isSignedIn && <GlobalExchangeActivityModal />}
+      {!isSignedIn && <RelayGoogleOneTap />}
       <ExecutiveToastContainer />
       <Toaster position="bottom-right" visibleToasts={1} />
     </div>

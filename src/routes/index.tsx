@@ -3379,6 +3379,8 @@ export function LandingPage() {
                 <li><Link className="hover:text-slate-950 transition-colors" to="/trust-and-safety">Trust &amp; Safety</Link></li>
                 <li><Link className="hover:text-slate-950 transition-colors" to="/faq">Platform FAQ</Link></li>
                 <li><Link className="hover:text-slate-950 transition-colors" to="/about">About The Relay</Link></li>
+                <li><Link className="hover:text-slate-950 transition-colors" to="/privacy">Privacy Policy</Link></li>
+                <li><Link className="hover:text-slate-950 transition-colors" to="/terms">Terms of Service</Link></li>
               </ul>
             </div>
 
@@ -3420,8 +3422,14 @@ export function LandingPage() {
 
           {/* Bottom Bar */}
           <div className="pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-[11px] text-slate-400">
-            <div>
-              © 2025 The Relay. All rights reserved. Zero Cold Outreach Network.
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1">
+              <span>© 2025 The Relay. All rights reserved. Zero Cold Outreach Network.</span>
+              <Link className="text-slate-500 hover:text-slate-950 underline underline-offset-4 transition-colors" to="/privacy">
+                Privacy Policy
+              </Link>
+              <Link className="text-slate-500 hover:text-slate-950 underline underline-offset-4 transition-colors" to="/terms">
+                Terms of Service
+              </Link>
             </div>
             <div className="flex items-center space-x-4">
               <span className="inline-flex items-center gap-1 text-slate-500">
