@@ -29,13 +29,15 @@ export function evaluateOnboardingPhaseState(params: {
   const { hasBusiness, dbProfileType, clerkPublicMeta } = params;
   const meta = clerkPublicMeta || {};
   const explicitNullInClerk = "profile_type" in meta && meta.profile_type === null;
-
-  const clerkProfileType = isValidPlatformProfileType(meta.profile_type) ? meta.profile_type : null;
   const validDbProfileType = isValidPlatformProfileType(dbProfileType) ? dbProfileType : null;
 
+  // Phase 2 requires either an owned DB Business or a persisted non-null DB profile_type
+  // (ignoring stale Clerk publicMetadata when the DB user is still Phase-1 profile_type: null).
   const profile_type: ProfileType | null = hasBusiness
     ? "business"
-    : clerkProfileType ?? (explicitNullInClerk ? null : validDbProfileType);
+    : explicitNullInClerk
+      ? null
+      : validDbProfileType;
 
   const isPlatformUser = profile_type !== null;
   const hasChosenRole = isPlatformUser;
@@ -239,10 +241,25 @@ export const checkOnboardingStatus = createServerFn({ method: "GET" })
           clerkPublicMeta: clerkMeta,
         });
 
-        // Self-heal DB/Clerk profile_type when business exists in DB
+        // Self-heal DB/Clerk profile_type when business exists in DB,
+        // or reset stale Clerk publicMetadata if DB user is still Phase-1 (profile_type: null).
         if (hasBusiness && dbUser.profile_type !== "business") {
           try {
             await UserService.setProfileType(dbUser.id, "business");
+          } catch (_) {}
+        } else if (
+          !phaseState.isPlatformUser &&
+          clerkUser &&
+          (clerkMeta.profile_type != null ||
+            clerkMeta.role_selected === true ||
+            clerkMeta.onboarding_completed === true)
+        ) {
+          try {
+            await updateClerkPublicMetadata(userId, {
+              profile_type: null,
+              role_selected: false,
+              onboarding_completed: false,
+            });
           } catch (_) {}
         }
 

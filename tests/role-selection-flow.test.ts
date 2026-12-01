@@ -152,6 +152,24 @@ describe("Role Selection, Metadata Cache & Redirect Guards", () => {
       isPlatformUser: false,
     });
 
+    // Phase-1 DB user (profile_type: null) must stay Phase-1 even if Clerk still carries stale community_member metadata
+    expect(
+      evaluateOnboardingPhaseState({
+        hasBusiness: false,
+        dbProfileType: null,
+        clerkPublicMeta: {
+          profile_type: "community_member",
+          role_selected: true,
+          onboarding_completed: true,
+        },
+      }),
+    ).toEqual({
+      profile_type: null,
+      hasChosenRole: false,
+      onboardingCompleted: false,
+      isPlatformUser: false,
+    });
+
     // Phase 2 Business selected but onboarding incomplete
     expect(
       evaluateOnboardingPhaseState({
