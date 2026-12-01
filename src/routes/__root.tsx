@@ -20,7 +20,7 @@ import { Navbar } from "@/components/navbar";
 import { GlobalTurnDock } from "@/components/GlobalTurnDock";
 import { ExecutiveToastContainer, GlobalExchangeActivityModal } from "@/design-system";
 import { useQuery } from "@tanstack/react-query";
-import { checkOnboardingStatus } from "@/functions/checkOnboardingStatus";
+import { fetchOnboardingStatusForQuery, clearRecentOnboardingStatus } from "@/lib/onboarding-query";
 import { getCommunityProfile } from "@/functions/communityProfile";
 import { GlobalAssociationBanner } from "@/components/association/GlobalAssociationBanner";
 import { CommunityMemberBanner } from "@/components/community/CommunityMemberBanner";
@@ -196,15 +196,31 @@ function AppLayout() {
     select: (state) => state.location,
   });
 
+  const isFullBleedAuthRoute =
+    location.pathname === "/get-started" ||
+    location.pathname === "/onboarding" ||
+    location.pathname.startsWith("/signup") ||
+    location.pathname.startsWith("/login") ||
+    location.pathname.startsWith("/sign-up") ||
+    location.pathname.startsWith("/sign-in") ||
+    location.pathname.startsWith("/sso-callback") ||
+    location.pathname.startsWith("/auth");
+
+  useEffect(() => {
+    if (isLoaded && !isSignedIn) {
+      clearRecentOnboardingStatus();
+    }
+  }, [isLoaded, isSignedIn]);
+
   const { data: onboardingData, isLoading: onboardingLoading } = useQuery({
     queryKey: ["onboarding-status", userId],
-    queryFn: async () => {
-      if (!isSignedIn) return null;
-      return await checkOnboardingStatus();
-    },
+    queryFn: async () => await fetchOnboardingStatusForQuery(isSignedIn),
     enabled: Boolean(isLoaded && isSignedIn),
     staleTime: 1000 * 60 * 1,
   });
+
+  const business = onboardingData?.business || null;
+  const hasBusiness = Boolean(business);
 
   const { data: communityProfile, isLoading: communityLoading } = useQuery({
     queryKey: ["community-profile", userId],
@@ -212,12 +228,16 @@ function AppLayout() {
       if (!isSignedIn) return null;
       return await getCommunityProfile();
     },
-    enabled: Boolean(isLoaded && isSignedIn),
+    enabled: Boolean(
+      isLoaded &&
+        isSignedIn &&
+        onboardingData?.isAuthenticated &&
+        onboardingData?.hasChosenRole &&
+        !hasBusiness &&
+        !isFullBleedAuthRoute,
+    ),
     staleTime: 1000 * 60 * 2,
   });
-
-  const business = onboardingData?.business || null;
-  const hasBusiness = Boolean(business);
   const resolvedIsCommunityMember =
     !hasBusiness &&
     (onboardingData?.userType === "community_member" ||
@@ -236,15 +256,6 @@ function AppLayout() {
   const isVerifiedBusinessOperator = Boolean(
     hasBusiness && onboardingData?.onboardingCompleted
   );
-
-  const isFullBleedAuthRoute =
-    location.pathname === "/get-started" ||
-    location.pathname === "/onboarding" ||
-    location.pathname.startsWith("/signup") ||
-    location.pathname.startsWith("/login") ||
-    location.pathname.startsWith("/sign-up") ||
-    location.pathname.startsWith("/sign-in") ||
-    location.pathname.startsWith("/auth");
 
   const showSidebar = Boolean(
     isSignedIn &&
@@ -369,14 +380,14 @@ function AppLayout() {
               : "flex-1 flex flex-col w-full"
         }
       >
-        {isSignedIn && <CommunityMemberBanner />}
-        {isSignedIn && <GlobalAssociationBanner />}
+        {isSignedIn && !isFullBleedAuthRoute && <CommunityMemberBanner />}
+        {isSignedIn && !isFullBleedAuthRoute && <GlobalAssociationBanner />}
         <Outlet />
       </main>
-      {isSignedIn && <BusinessAssociationModal />}
-      {isSignedIn && <SwitchProfileModal />}
-      {isSignedIn && <GlobalTurnDock />}
-      {isSignedIn && <GlobalExchangeActivityModal />}
+      {isSignedIn && !isFullBleedAuthRoute && <BusinessAssociationModal />}
+      {isSignedIn && !isFullBleedAuthRoute && <SwitchProfileModal />}
+      {isSignedIn && !isFullBleedAuthRoute && <GlobalTurnDock />}
+      {isSignedIn && !isFullBleedAuthRoute && <GlobalExchangeActivityModal />}
       {!isSignedIn && <RelayGoogleOneTap />}
       <ExecutiveToastContainer />
       <Toaster position="bottom-right" visibleToasts={1} />

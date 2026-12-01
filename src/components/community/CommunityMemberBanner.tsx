@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@clerk/tanstack-react-start";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { BookOpen, ArrowRight, X } from "lucide-react";
-import { checkOnboardingStatus } from "@/functions/checkOnboardingStatus";
+import { fetchOnboardingStatusForQuery } from "@/lib/onboarding-query";
 import { getCommunityProfile } from "@/functions/communityProfile";
 
 export function CommunityMemberBanner() {
@@ -21,17 +21,19 @@ export function CommunityMemberBanner() {
     pathname === "/get-started" ||
     pathname === "/onboarding" ||
     pathname.startsWith("/login") ||
-    pathname.startsWith("/signup");
+    pathname.startsWith("/signup") ||
+    pathname.startsWith("/sso-callback") ||
+    pathname.startsWith("/auth");
 
   const { data: onboardingData, isLoading: loadingOnboarding } = useQuery({
     queryKey: ["onboarding-status", userId],
-    queryFn: async () => {
-      if (!isSignedIn) return null;
-      return await checkOnboardingStatus();
-    },
+    queryFn: async () => await fetchOnboardingStatusForQuery(isSignedIn),
     enabled: Boolean(isLoaded && isSignedIn && !isExcludedRoute),
     staleTime: 1000 * 60 * 1,
   });
+
+  const business = onboardingData?.business || null;
+  const hasBusiness = Boolean(business);
 
   const { data: communityProfile, isLoading: loadingCommunity } = useQuery({
     queryKey: ["community-profile", userId],
@@ -39,12 +41,16 @@ export function CommunityMemberBanner() {
       if (!isSignedIn) return null;
       return await getCommunityProfile();
     },
-    enabled: Boolean(isLoaded && isSignedIn && !isExcludedRoute),
+    enabled: Boolean(
+      isLoaded &&
+        isSignedIn &&
+        !isExcludedRoute &&
+        onboardingData?.isAuthenticated &&
+        onboardingData?.hasChosenRole &&
+        !hasBusiness,
+    ),
     staleTime: 1000 * 60 * 2,
   });
-
-  const business = onboardingData?.business || null;
-  const hasBusiness = Boolean(business);
   const isAuthResolving = !isLoaded || (isSignedIn && (loadingOnboarding || loadingCommunity));
   const cachedAccountMode = typeof window !== "undefined" ? localStorage.getItem("relay_account_mode") : null;
 

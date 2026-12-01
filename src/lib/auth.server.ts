@@ -1,9 +1,8 @@
-import { auth, clerkClient } from "@clerk/tanstack-react-start/server";
+import { auth } from "@clerk/tanstack-react-start/server";
 import { UserService } from "../services/user.service";
 import { User } from "../types";
 import { prisma } from "../db/prisma.server";
-import { EmailService } from "../services/email.service";
-import { getClerkUserSnapshot, markCachedWelcomeEmailSent } from "./clerk-metadata.server";
+import { getClerkUserSnapshot, triggerWelcomeEmailInBackground } from "./clerk-metadata.server";
 import { serverCache } from "./server-cache";
 
 /**
@@ -89,42 +88,12 @@ export async function resolveOrCreateUserDuringOnboarding(): Promise<User> {
   let dbUser: User | null = existingDbUser;
   if (!dbUser) {
     console.log(`[Clerk Auth Sync] Registering new Clerk user during onboarding: ${userId}`);
+    dbUser = await UserService.reconcileByClerkAndEmail(userId, email);
 
-    // Check if user already exists by email (e.g. from invite or prior registration)
-    const userByEmail = await prisma.user.findFirst({
-      where: { email: { equals: email, mode: "insensitive" } },
-    });
-
-    if (userByEmail) {
-      await prisma.user.update({
-        where: { id: userByEmail.id },
-        data: { clerk_user_id: userId },
-      });
-      dbUser = {
-        id: userByEmail.id,
-        clerk_user_id: userId,
-        email: userByEmail.email,
-        created_at: userByEmail.created_at.toISOString(),
-      };
-      serverCache.set(`user:clerk:${userId}`, dbUser, 300);
-    } else {
-      dbUser = await UserService.createUser({ clerk_user_id: userId, email });
-      serverCache.set(`user:clerk:${userId}`, dbUser, 300);
-    }
-
-    // Trigger welcome email via Resend if not already sent
+    // Trigger welcome email via Resend asynchronously if not already sent
     if (clerkUser && !clerkUser.privateMetadata?.welcome_email_sent) {
-      try {
-        const client = clerkClient();
-        const name = [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ");
-        await EmailService.sendWelcomeEmail(email, name || undefined);
-        await client.users.updateUserMetadata(userId, {
-          privateMetadata: { welcome_email_sent: true },
-        });
-        markCachedWelcomeEmailSent(userId);
-      } catch (emailErr) {
-        console.error(`[Clerk Auth Sync] Error sending welcome email to ${email}:`, emailErr);
-      }
+      const name = [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ");
+      triggerWelcomeEmailInBackground(userId, email, name || undefined);
     }
   } else if (!dbUser.email) {
     // Sync email in database if it was somehow missing

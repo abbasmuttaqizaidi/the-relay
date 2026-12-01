@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { getCompanyInitials } from "@/lib/utils";
 import { DefaultBusinessLogo } from "@/default_business_logo";
-import { checkOnboardingStatus } from "@/functions/checkOnboardingStatus";
+import { fetchOnboardingStatusForQuery } from "@/lib/onboarding-query";
 import { getCommunityProfile } from "@/functions/communityProfile";
 import { getMyAssociationStatus } from "@/functions/association";
 import { openBusinessAssociationModal } from "@/lib/association-modal-store";
@@ -45,13 +45,13 @@ export function UserAvatarDropdown({
   // Fetch verified business profile from live database
   const { data: onboardingData } = useQuery({
     queryKey: ["onboarding-status", user?.id],
-    queryFn: async () => {
-      if (!user) return null;
-      return await checkOnboardingStatus();
-    },
+    queryFn: async () => await fetchOnboardingStatusForQuery(Boolean(user)),
     enabled: Boolean(user?.id),
     staleTime: 1000 * 60 * 1,
   });
+
+  const dbBusiness = onboardingData?.business;
+  const hasBusiness = Boolean(dbBusiness);
 
   const { data: communityProfile } = useQuery({
     queryKey: ["community-profile", user?.id],
@@ -59,12 +59,14 @@ export function UserAvatarDropdown({
       if (!user) return null;
       return await getCommunityProfile();
     },
-    enabled: Boolean(user?.id),
+    enabled: Boolean(
+      user?.id &&
+        onboardingData?.isAuthenticated &&
+        onboardingData?.hasChosenRole &&
+        !hasBusiness,
+    ),
     staleTime: 1000 * 60 * 2,
   });
-
-  const dbBusiness = onboardingData?.business;
-  const hasBusiness = Boolean(dbBusiness);
 
   const { data: associationData } = useQuery({
     queryKey: ["my-association-status"],

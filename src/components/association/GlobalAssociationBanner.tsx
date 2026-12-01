@@ -3,36 +3,39 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@clerk/tanstack-react-start";
 import { Clock, CheckCircle2, Pencil, X, Building2 } from "lucide-react";
 import { getMyAssociationStatus } from "@/functions/association";
-import { checkOnboardingStatus } from "@/functions/checkOnboardingStatus";
+import { fetchOnboardingStatusForQuery } from "@/lib/onboarding-query";
 import { openBusinessAssociationModal } from "@/lib/association-modal-store";
 
 export function GlobalAssociationBanner() {
   const { isSignedIn, isLoaded, userId } = useAuth();
   const [isDismissed, setIsDismissed] = useState(false);
 
-  // 1. Association status query
+  // 1. Check if user is a business owner (owners don't associate with other businesses)
+  const { data: onboardingData } = useQuery({
+    queryKey: ["onboarding-status", userId],
+    queryFn: async () => await fetchOnboardingStatusForQuery(isSignedIn),
+    enabled: Boolean(isLoaded && isSignedIn),
+    staleTime: 1000 * 60,
+  });
+
+  const hasBusiness = Boolean(onboardingData?.business);
+
+  // 2. Association status query (only after role has been selected and user has no business)
   const { data: associationData } = useQuery({
     queryKey: ["my-association-status"],
     queryFn: async () => {
       if (!isSignedIn) return null;
       return await getMyAssociationStatus();
     },
-    enabled: Boolean(isLoaded && isSignedIn),
+    enabled: Boolean(
+      isLoaded &&
+        isSignedIn &&
+        onboardingData?.isAuthenticated &&
+        onboardingData?.hasChosenRole &&
+        !hasBusiness,
+    ),
     staleTime: 1000 * 30,
   });
-
-  // 2. Check if user is a business owner (owners don't associate with other businesses)
-  const { data: onboardingData } = useQuery({
-    queryKey: ["onboarding-status", userId],
-    queryFn: async () => {
-      if (!isSignedIn) return null;
-      return await checkOnboardingStatus();
-    },
-    enabled: Boolean(isLoaded && isSignedIn),
-    staleTime: 1000 * 60,
-  });
-
-  const hasBusiness = Boolean(onboardingData?.business);
 
   // Check dismissal state for approved associations
   useEffect(() => {

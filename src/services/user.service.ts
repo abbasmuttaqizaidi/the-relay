@@ -82,6 +82,46 @@ export class UserService {
   }
 
   /**
+   * Reconciles a missing Clerk ID against an existing email-matched user, or creates a new user row,
+   * preserving all existing profile columns in cache.
+   */
+  static async reconcileByClerkAndEmail(clerkUserId: string, email: string): Promise<User> {
+    const existingByClerk = await UserService.getUserByClerkId(clerkUserId);
+    if (existingByClerk) {
+      return existingByClerk;
+    }
+
+    const userByEmail = await prisma.user.findFirst({
+      where: { email: { equals: email, mode: "insensitive" } },
+    });
+
+    if (userByEmail) {
+      const updated = await prisma.user.update({
+        where: { id: userByEmail.id },
+        data: { clerk_user_id: clerkUserId },
+      });
+      const mapped = mapUserRecord(updated);
+      serverCache.set(`user:clerk:${clerkUserId}`, mapped, 300);
+      return mapped;
+    }
+
+    try {
+      return await UserService.createUser({ clerk_user_id: clerkUserId, email });
+    } catch (createErr) {
+      // Handle concurrent user provisioning race (e.g. unique constraint on clerk_user_id)
+      const raceUser = await prisma.user.findUnique({
+        where: { clerk_user_id: clerkUserId },
+      });
+      if (raceUser) {
+        const mapped = mapUserRecord(raceUser);
+        serverCache.set(`user:clerk:${clerkUserId}`, mapped, 300);
+        return mapped;
+      }
+      throw createErr;
+    }
+  }
+
+  /**
    * Updates a user's contributor profile for Community Member participation.
    */
   static async updateCommunityProfile(

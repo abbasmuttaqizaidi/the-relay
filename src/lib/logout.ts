@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { clearRecentOnboardingStatus } from "./onboarding-query";
 
 const signingOutListeners = new Set<() => void>();
 
@@ -51,6 +52,7 @@ export function useIsSigningOut(): boolean {
  */
 export function clearAllBrowserStorage(): void {
   if (typeof window === "undefined") return;
+  clearRecentOnboardingStatus();
 
   // 1. Clear all localStorage
   try {

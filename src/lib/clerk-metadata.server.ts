@@ -166,6 +166,8 @@ export function syncCachedClerkPublicMetadata(
   }
 }
 
+const inFlightWelcomeEmails = new Set<string>();
+
 export function markCachedWelcomeEmailSent(userId: string): void {
   const userCacheKey = `clerk:user:${userId}`;
   const existingSnapshot = serverCache.get<CachedClerkUserSnapshot>(userCacheKey);
@@ -182,4 +184,40 @@ export function markCachedWelcomeEmailSent(userId: string): void {
       CLERK_USER_TTL_SECONDS,
     );
   }
+}
+
+/**
+ * Dispatches the first-login welcome email and sets `welcome_email_sent` asynchronously
+ * so onboarding checks and auth callbacks never block on external email/Clerk write calls.
+ */
+export function triggerWelcomeEmailInBackground(
+  userId: string,
+  email: string,
+  name?: string | null,
+): void {
+  const dispatchedKey = `welcome:dispatched:${userId}`;
+  if (!email || serverCache.has(dispatchedKey) || inFlightWelcomeEmails.has(userId)) {
+    return;
+  }
+
+  inFlightWelcomeEmails.add(userId);
+  serverCache.set(dispatchedKey, true, 3600);
+  markCachedWelcomeEmailSent(userId);
+
+  void (async () => {
+    try {
+      const { EmailService } = await import("../services/email.service");
+      await EmailService.sendWelcomeEmail(email, name || undefined);
+      const client = clerkClient();
+      await client.users.updateUserMetadata(userId, {
+        privateMetadata: { welcome_email_sent: true },
+      });
+      console.log(`[Welcome Email] Successfully dispatched welcome email to ${email} (${userId})`);
+    } catch (err) {
+      serverCache.delete(dispatchedKey);
+      console.error("[Welcome Email] Background dispatch error:", err);
+    } finally {
+      inFlightWelcomeEmails.delete(userId);
+    }
+  })();
 }

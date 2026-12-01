@@ -72,7 +72,7 @@ import { toast } from "sonner";
 import { getQuestions } from "../functions/getQuestions";
 import { getKnowledgeInsights } from "../functions/getKnowledgeInsights";
 import { getAdminInsights } from "../functions/getAdminInsights";
-import { checkOnboardingStatus } from "../functions/checkOnboardingStatus";
+import { fetchOnboardingStatusForQuery } from "../lib/onboarding-query";
 import { getCommunityProfile } from "../functions/communityProfile";
 import { AskQuestionDialog } from "../components/insights/AskQuestionDialog";
 import { ShareInsightDialog } from "../components/insights/ShareInsightDialog";
@@ -420,10 +420,7 @@ export function InsightsIndexPage() {
   // Onboarding Status Query
   const { data: onboardingData } = useQuery({
     queryKey: ["onboarding-status", userId],
-    queryFn: async () => {
-      if (!isSignedIn) return null;
-      return await checkOnboardingStatus();
-    },
+    queryFn: async () => await fetchOnboardingStatusForQuery(isSignedIn),
     enabled: Boolean(isLoaded && isSignedIn),
     staleTime: 1000 * 60 * 3,
   });
@@ -447,7 +444,13 @@ export function InsightsIndexPage() {
       if (!isSignedIn) return null;
       return await getCommunityProfile();
     },
-    enabled: Boolean(isLoaded && isSignedIn),
+    enabled: Boolean(
+      isLoaded &&
+        isSignedIn &&
+        onboardingData?.isAuthenticated &&
+        onboardingData?.hasChosenRole &&
+        !currentUserBusiness,
+    ),
     staleTime: 1000 * 60 * 2,
   });
 

@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@clerk/tanstack-react-start";
-import { checkOnboardingStatus } from "@/functions/checkOnboardingStatus";
+import { useQueryClient } from "@tanstack/react-query";
+import { fetchOnboardingStatusForQuery, primeOnboardingStatus, SessionSyncPendingError } from "@/lib/onboarding-query";
 import { resolveAuthTarget } from "@/lib/auth-resolver";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -133,16 +134,25 @@ const SCENARIOS_DATA = [
 ];
 
 export function LandingPage() {
-  const { isSignedIn, isLoaded } = useAuth();
+  const { isSignedIn, isLoaded, userId } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   // Root Dispatcher:
   // If an authenticated user arrives at "/", route them according to their verified role.
   // If role is not selected (profile_type is null), strictly send them to /get-started.
   useEffect(() => {
     if (isLoaded && isSignedIn) {
-      checkOnboardingStatus()
+      queryClient
+        .fetchQuery({
+          queryKey: ["onboarding-status", userId],
+          queryFn: async () => await fetchOnboardingStatusForQuery(isSignedIn),
+          staleTime: 1000 * 60 * 1,
+        })
         .then((status) => {
+          if (!status) return;
+          primeOnboardingStatus(queryClient, status, userId);
+
           let returnUrl: string | null = null;
           try {
             returnUrl = sessionStorage.getItem("relay_auth_return_url");
@@ -159,11 +169,17 @@ export function LandingPage() {
             });
           }
         })
-        .catch(() => {
+        .catch((err) => {
+          if (err instanceof SessionSyncPendingError) {
+            // Clerk session cookie may still be propagating right after One Tap / sign-up;
+            // route cleanly to /auth/callback instead of interrupting navigation.
+            navigate({ to: "/auth/callback", replace: true });
+            return;
+          }
           navigate({ to: "/get-started", replace: true });
         });
     }
-  }, [isLoaded, isSignedIn, navigate]);
+  }, [isLoaded, isSignedIn, userId, navigate, queryClient]);
 
   const [medianResponse, setMedianResponse] = useState(() => getDynamicMedianResponseTime());
   const [selectedNeed, setSelectedNeed] = useState<string>("Hiring");

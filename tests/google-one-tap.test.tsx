@@ -1,7 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 
 const mockUseAuth = vi.fn();
+const mockUseClerk = vi.fn();
 const mockUseIsSigningOut = vi.fn();
 const mockUseRouterState = vi.fn();
 
@@ -16,6 +17,7 @@ vi.mock("@clerk/tanstack-react-start", () => ({
     />
   ),
   useAuth: () => mockUseAuth(),
+  useClerk: () => mockUseClerk(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -33,6 +35,7 @@ describe("Google One Tap integration", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockUseAuth.mockReturnValue({ isLoaded: true, isSignedIn: false });
+    mockUseClerk.mockReturnValue(null);
     mockUseIsSigningOut.mockReturnValue(false);
     mockUseRouterState.mockImplementation(({ select }) => select({ location: { pathname: "/" } }));
   });
@@ -108,5 +111,37 @@ describe("Google One Tap integration", () => {
     );
     rerender(<RelayGoogleOneTap />);
     expect(screen.queryByTestId("clerk-google-one-tap")).toBeNull();
+  });
+
+  it("displays immediate authenticating overlay when One Tap starts and clears on rejection", async () => {
+    let rejectAuth!: (err: Error) => void;
+    const authenticateWithGoogleOneTap = vi.fn(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectAuth = reject;
+        }),
+    );
+    const clerkMock = {
+      authenticateWithGoogleOneTap,
+      handleGoogleOneTapCallback: vi.fn(),
+    };
+    mockUseClerk.mockReturnValue(clerkMock);
+
+    render(<RelayGoogleOneTap />);
+    expect(screen.queryByTestId("google-one-tap-loading")).toBeNull();
+
+    let pendingPromise!: Promise<unknown>;
+    act(() => {
+      pendingPromise = clerkMock.authenticateWithGoogleOneTap({ token: "jwt_tok" });
+    });
+
+    expect(screen.getByTestId("google-one-tap-loading")).toBeTruthy();
+
+    await act(async () => {
+      rejectAuth(new Error("One Tap dismissed"));
+      await expect(pendingPromise).rejects.toThrow("One Tap dismissed");
+    });
+
+    expect(screen.queryByTestId("google-one-tap-loading")).toBeNull();
   });
 });

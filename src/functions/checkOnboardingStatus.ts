@@ -1,11 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
-import { auth, clerkClient } from "@clerk/tanstack-react-start/server";
+import { auth } from "@clerk/tanstack-react-start/server";
 import { UserService } from "../services/user.service";
 import { BusinessService } from "../services/business.service";
-import { EmailService } from "../services/email.service";
 import {
   getClerkUserSnapshot,
-  markCachedWelcomeEmailSent,
+  triggerWelcomeEmailInBackground,
   updateClerkPublicMetadata,
 } from "../lib/clerk-metadata.server";
 import { serverCache } from "../lib/server-cache";
@@ -40,23 +39,13 @@ export const checkOnboardingStatus = createServerFn({ method: "GET" })
           UserService.getUserByClerkId(userId),
         ]);
 
-        // 2. Extract email, metadata, and dispatch welcome email on first visit if not already sent
+        // 2. Extract email, metadata, and dispatch welcome email asynchronously on first visit
         if (clerkUser) {
           email = clerkUser.email;
 
-          try {
-            if (email && !clerkUser.privateMetadata?.welcome_email_sent) {
-              const client = clerkClient();
-              const name = [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ");
-              await EmailService.sendWelcomeEmail(email, name || undefined);
-              await client.users.updateUserMetadata(userId, {
-                privateMetadata: { welcome_email_sent: true },
-              });
-              markCachedWelcomeEmailSent(userId);
-              console.log(`[Welcome Email] Successfully dispatched welcome email to ${email} (${userId})`);
-            }
-          } catch (emailErr) {
-            console.error("[checkOnboardingStatus] Welcome email check error:", emailErr);
+          if (email && !clerkUser.privateMetadata?.welcome_email_sent) {
+            const name = [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ");
+            triggerWelcomeEmailInBackground(userId, email, name || undefined);
           }
 
           if (
@@ -73,27 +62,10 @@ export const checkOnboardingStatus = createServerFn({ method: "GET" })
         let dbUser = initialDbUser;
 
         if (!dbUser && email) {
-          const userByEmail = await prisma.user.findFirst({
-            where: { email: { equals: email, mode: "insensitive" } },
-          });
-
-          if (userByEmail) {
-            await prisma.user.update({
-              where: { id: userByEmail.id },
-              data: { clerk_user_id: userId },
-            });
-            dbUser = {
-              id: userByEmail.id,
-              clerk_user_id: userId,
-              email: userByEmail.email,
-              type: (userByEmail.type as any) || "business",
-              created_at: userByEmail.created_at.toISOString(),
-            };
-            serverCache.set(`user:clerk:${userId}`, dbUser, 300);
-          } else {
-            try {
-              dbUser = await UserService.createUser({ clerk_user_id: userId, email });
-            } catch (_) {}
+          try {
+            dbUser = await UserService.reconcileByClerkAndEmail(userId, email);
+          } catch (reconcileErr) {
+            console.error("[checkOnboardingStatus] User reconciliation error:", reconcileErr);
           }
         }
 

@@ -34,7 +34,7 @@ import { toast } from "sonner";
 import { UserAvatarDropdown } from "@/components/user-avatar-dropdown";
 import { NotificationsDropdown } from "@/components/notifications-dropdown";
 import { SolutionsDropdown, SolutionsMobileSection } from "@/design-system";
-import { checkOnboardingStatus } from "@/functions/checkOnboardingStatus";
+import { fetchOnboardingStatusForQuery } from "@/lib/onboarding-query";
 import { getCommunityProfile } from "@/functions/communityProfile";
 import { getIncomingRequests } from "@/functions/getIncomingRequests";
 import { getSentRequests } from "@/functions/getSentRequests";
@@ -207,10 +207,7 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
   // 1. Onboarding / Business Profile Query
   const { data: onboardingData, isLoading: loadingOnboarding } = useQuery({
     queryKey: ["onboarding-status", userId],
-    queryFn: async () => {
-      if (!isSignedIn) return null;
-      return await checkOnboardingStatus();
-    },
+    queryFn: async () => await fetchOnboardingStatusForQuery(isSignedIn),
     enabled: Boolean(isLoaded && isSignedIn),
     staleTime: 1000 * 60 * 1,
   });
@@ -219,7 +216,7 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
   const hasBusiness = Boolean(business);
   const isApproved = business?.status === "approved";
 
-  // Only resolve community contributor profile when user does NOT own a business
+  // Only resolve community contributor profile after role is confirmed and user does NOT own a business
   const { data: communityProfile, isLoading: loadingCommunity } = useQuery({
     queryKey: ["community-profile", userId],
     queryFn: async () => {
@@ -230,6 +227,7 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
       isLoaded &&
         isSignedIn &&
         onboardingData?.isAuthenticated &&
+        onboardingData?.hasChosenRole &&
         !hasBusiness &&
         !isFullBleedAuthRoute,
     ),
@@ -267,7 +265,7 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
 
   useEffect(() => {
     if (isLoaded && isSignedIn && !loadingOnboarding && !loadingCommunity) {
-      if (onboardingData?.isAuthenticated && !onboardingData.hasChosenRole) {
+      if (!onboardingData?.isAuthenticated || !onboardingData.hasChosenRole) {
         try {
           localStorage.removeItem("relay_account_mode");
         } catch (_) {}

@@ -4,15 +4,19 @@ import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, User, ArrowRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { checkOnboardingStatus } from "../functions/checkOnboardingStatus";
 import { setUserAccountType } from "../functions/communityProfile";
 import { safeSignOut } from "@/lib/logout";
+import {
+  fetchOnboardingStatusForQuery,
+  primeOnboardingStatus,
+  resolveOnboardingStatusForRoute,
+} from "../lib/onboarding-query";
 import logoUrl from "../../assets/icons/white-transparent-horizontal.png";
 
 export const Route = createFileRoute("/get-started")({
-  beforeLoad: async () => {
+  beforeLoad: async ({ context }) => {
     try {
-      const status = await checkOnboardingStatus();
+      const status = await resolveOnboardingStatusForRoute(context?.queryClient);
       if (!status?.isAuthenticated) {
         throw redirect({ to: "/login", replace: true });
       }
@@ -63,10 +67,7 @@ function GetStartedPage() {
   // Share the React Query onboarding-status cache with AppLayout instead of firing duplicate calls
   const { data: onboardingStatus } = useQuery({
     queryKey: ["onboarding-status", userId],
-    queryFn: async () => {
-      if (!isSignedIn) return null;
-      return await checkOnboardingStatus();
-    },
+    queryFn: async () => await fetchOnboardingStatusForQuery(isSignedIn),
     enabled: Boolean(isLoaded && isSignedIn),
     staleTime: 1000 * 60 * 1,
   });
@@ -124,6 +125,7 @@ function GetStartedPage() {
         onboardingCompleted: false,
       });
 
+      primeOnboardingStatus(queryClient, nextStatus(queryClient.getQueryData(["onboarding-status", userId])), userId);
       if (userId) {
         queryClient.setQueryData(["onboarding-status", userId], nextStatus);
         if (updatedUser) {

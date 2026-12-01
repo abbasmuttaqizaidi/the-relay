@@ -5,7 +5,7 @@ import { useAuth } from "@clerk/tanstack-react-start";
 import { useNavigate } from "@tanstack/react-router";
 import { getIncomingRequests } from "@/functions/getIncomingRequests";
 import { getSentRequests } from "@/functions/getSentRequests";
-import { checkOnboardingStatus } from "@/functions/checkOnboardingStatus";
+import { fetchOnboardingStatusForQuery } from "@/lib/onboarding-query";
 import { getCachedSupabaseClientConfig } from "@/lib/supabase-config";
 import { createClient } from "@supabase/supabase-js";
 import { FloatingTurnDock, type TurnDeckDeal, exchangeActivityBus } from "@/design-system";
@@ -210,7 +210,7 @@ export function GlobalTurnDock() {
   // 1. Fetch user onboarding & business info
   const { data: onboardingData } = useQuery({
     queryKey: ["onboarding-status", userId],
-    queryFn: async () => await checkOnboardingStatus(),
+    queryFn: async () => await fetchOnboardingStatusForQuery(isSignedIn),
     enabled: Boolean(isLoaded && isSignedIn),
     staleTime: 1000 * 60 * 1,
   });
