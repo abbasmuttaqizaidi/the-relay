@@ -273,10 +273,15 @@ function AppLayout() {
   }, [isLoaded]);
 
   // OAuth recovery safety net:
-  // If an authenticated user lands on "/" while there is a pending return URL (e.g. from article discussion),
-  // immediately restore navigation to that discussion section!
+  // Only restore a pending return URL once the user is an active Phase-2 platform user (profile_type chosen).
   useEffect(() => {
-    if (isLoaded && isSignedIn && typeof window !== "undefined") {
+    if (isLoaded && isSignedIn && !onboardingLoading && onboardingData?.isAuthenticated && typeof window !== "undefined") {
+      if (!onboardingData.hasChosenRole || !onboardingData.profile_type) {
+        try {
+          sessionStorage.removeItem("relay_auth_return_url");
+        } catch (_) {}
+        return;
+      }
       if (location.pathname === "/") {
         const returnUrl = sessionStorage.getItem("relay_auth_return_url");
         if (returnUrl && returnUrl !== "/" && returnUrl !== "/home") {
@@ -286,7 +291,7 @@ function AppLayout() {
         }
       }
     }
-  }, [isLoaded, isSignedIn, location.pathname, navigate]);
+  }, [isLoaded, isSignedIn, onboardingLoading, onboardingData, location.pathname, navigate]);
 
   // Strict Role Selection Lock:
   // If user is authenticated but profile_type is null, control strictly stays on /get-started!

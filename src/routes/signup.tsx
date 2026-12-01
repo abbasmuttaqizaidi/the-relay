@@ -282,10 +282,10 @@ export function SignUpPage() {
               routing="path"
               path="/signup"
               signInUrl="/login"
-              forceRedirectUrl={redirectTarget}
-              fallbackRedirectUrl={redirectTarget}
-              signInForceRedirectUrl={redirectTarget}
-              signInFallbackRedirectUrl={redirectTarget}
+              forceRedirectUrl="/auth/callback"
+              fallbackRedirectUrl="/auth/callback"
+              signInForceRedirectUrl="/auth/callback"
+              signInFallbackRedirectUrl="/auth/callback"
               appearance={clerkAppearance}
             />
             <p className="text-[11px] text-slate-500 text-center leading-relaxed px-2">

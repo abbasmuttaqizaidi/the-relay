@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, redirect, isRedirect } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth, useUser } from "@clerk/tanstack-react-start";
@@ -33,6 +33,24 @@ import { createPrivateMeta } from "@/lib/seo";
 import { isSigningOutActive } from "@/lib/logout";
 
 export const Route = createFileRoute("/profile")({
+  beforeLoad: async () => {
+    try {
+      const authData = await checkOnboardingStatus();
+      if (!authData?.isAuthenticated) {
+        throw redirect({ to: "/login", replace: true });
+      }
+      if (!authData.hasChosenRole || !authData.profile_type) {
+        throw redirect({ to: "/get-started", replace: true });
+      }
+      if (authData.profile_type === "business" && !authData.hasBusiness) {
+        throw redirect({ to: "/onboarding", replace: true });
+      }
+    } catch (err) {
+      if (isRedirect(err)) {
+        throw err;
+      }
+    }
+  },
   head: () => ({
     ...createPrivateMeta("Contributor Profile — The Relay"),
   }),
@@ -109,7 +127,7 @@ function SimpleCommunityMemberProfilePage() {
   // Guard against unselected role or incomplete business onboarding
   useEffect(() => {
     if (onboardingData && onboardingData.isAuthenticated) {
-      if (!onboardingData.hasChosenRole) {
+      if (!onboardingData.hasChosenRole || !onboardingData.profile_type) {
         navigate({ to: "/get-started", replace: true });
       } else if (onboardingData.profile_type === "business" && !onboardingData.hasBusiness) {
         navigate({ to: "/onboarding", replace: true });
@@ -240,7 +258,12 @@ function SimpleCommunityMemberProfilePage() {
     );
   }
 
-  if (loadingProfile && !dbProfile && !clerkUser) {
+  if (
+    loadingProfile ||
+    !onboardingData ||
+    !onboardingData.hasChosenRole ||
+    !onboardingData.profile_type
+  ) {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4 sm:p-6">
         <div className="flex flex-col items-center gap-3">
