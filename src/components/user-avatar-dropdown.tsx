@@ -53,7 +53,8 @@ export function UserAvatarDropdown({
   const dbBusiness = onboardingData?.business;
   const hasBusiness = Boolean(dbBusiness);
 
-  const { data: communityProfile } = useQuery({
+  const preloadedCommunityProfile = onboardingData?.communityProfile;
+  const { data: fetchedCommunityProfile } = useQuery({
     queryKey: ["community-profile", user?.id],
     queryFn: async () => {
       if (!user) return null;
@@ -63,20 +64,29 @@ export function UserAvatarDropdown({
       user?.id &&
         onboardingData?.isAuthenticated &&
         onboardingData?.hasChosenRole &&
-        !hasBusiness,
+        !hasBusiness &&
+        preloadedCommunityProfile === undefined,
     ),
     staleTime: 1000 * 60 * 2,
   });
+  const communityProfile = preloadedCommunityProfile !== undefined ? preloadedCommunityProfile : fetchedCommunityProfile;
 
-  const { data: associationData } = useQuery({
+  const preloadedAssociation = onboardingData?.association;
+  const { data: fetchedAssociationData } = useQuery({
     queryKey: ["my-association-status"],
     queryFn: async () => {
       if (!user) return null;
       return await getMyAssociationStatus();
     },
-    enabled: Boolean(user?.id && onboardingData?.hasChosenRole && !hasBusiness),
+    enabled: Boolean(
+      user?.id &&
+        onboardingData?.hasChosenRole &&
+        !hasBusiness &&
+        preloadedAssociation === undefined,
+    ),
     staleTime: 1000 * 30,
   });
+  const associationData = preloadedAssociation !== undefined ? preloadedAssociation : fetchedAssociationData;
 
   useEffect(() => {
     const loadProfile = () => {

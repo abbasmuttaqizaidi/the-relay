@@ -1,6 +1,5 @@
-import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import React, { useState, useEffect } from "react";
-import { useAuth, useUser, useClerk } from "@clerk/tanstack-react-start";
 import { getAdminUsers } from "../functions/getAdminUsers";
 import { deleteUserFromAdmin } from "../functions/deleteUserFromAdmin";
 import { updateBusinessStatus } from "../functions/updateBusinessStatus";
@@ -340,10 +339,6 @@ function AdminLoginForm({ onSuccess }: { onSuccess?: () => void }) {
 }
 
 function AdminDashboard() {
-  const { isLoaded, isSignedIn } = useAuth();
-  const { user } = useUser();
-  const navigate = useNavigate();
-
   const [isClient, setIsClient] = useState(false);
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
   const [activeTab, setActiveTab] = useState<
@@ -733,7 +728,7 @@ function AdminDashboard() {
     (opp) => opp.promotion_status === "pending_promotion",
   ).length;
 
-  if (!isLoaded) {
+  if (!isClient) {
     return (
       <div className="min-h-screen bg-white flex flex-col items-center justify-center p-6 text-slate-800">
         <Loader2 className="w-10 h-10 animate-spin text-[hsl(24_95%_45%)]" />

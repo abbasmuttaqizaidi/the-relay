@@ -35,7 +35,8 @@ export function CommunityMemberBanner() {
   const business = onboardingData?.business || null;
   const hasBusiness = Boolean(business);
 
-  const { data: communityProfile, isLoading: loadingCommunity } = useQuery({
+  const preloadedCommunityProfile = onboardingData?.communityProfile;
+  const { data: fetchedCommunityProfile, isLoading: loadingCommunity } = useQuery({
     queryKey: ["community-profile", userId],
     queryFn: async () => {
       if (!isSignedIn) return null;
@@ -47,10 +48,12 @@ export function CommunityMemberBanner() {
         !isExcludedRoute &&
         onboardingData?.isAuthenticated &&
         onboardingData?.hasChosenRole &&
-        !hasBusiness,
+        !hasBusiness &&
+        preloadedCommunityProfile === undefined,
     ),
     staleTime: 1000 * 60 * 2,
   });
+  const communityProfile = preloadedCommunityProfile !== undefined ? preloadedCommunityProfile : fetchedCommunityProfile;
   const isAuthResolving = !isLoaded || (isSignedIn && (loadingOnboarding || loadingCommunity));
   const cachedAccountMode = typeof window !== "undefined" ? localStorage.getItem("relay_account_mode") : null;
 

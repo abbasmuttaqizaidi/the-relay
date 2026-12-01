@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
 import { QuestionService } from "../services/question.service";
 import { z } from "zod";
 
@@ -44,6 +45,13 @@ export const getQuestions = createServerFn({ method: "GET" })
     if (data?.offset) {
       filters.offset = Number(data.offset);
     }
+
+    try {
+      setResponseHeader(
+        "Cache-Control",
+        "public, max-age=0, s-maxage=30, stale-while-revalidate=120",
+      );
+    } catch (_) {}
 
     return await QuestionService.getQuestions(filters);
   });

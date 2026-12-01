@@ -6,6 +6,7 @@ import { useIsSigningOut } from "@/lib/logout";
 import logoUrl from "../../assets/icons/white-transparent-horizontal.png";
 
 const ONE_TAP_EXCLUDED_PREFIXES = [
+  "/admin",
   "/auth",
   "/sso-callback",
   "/login/sso-callback",

@@ -107,6 +107,27 @@ const insightsSearchSchema = z.object({
 
 export const Route = createFileRoute("/insights/")({
   validateSearch: zodValidator(insightsSearchSchema),
+  loader: async ({ context }) => {
+    try {
+      const [initialQuestions, initialKnowledge] = await Promise.all([
+        getQuestions({ data: { sortBy: "newest" } }),
+        getKnowledgeInsights({ data: { limit: 100, sortBy: "newest" } }),
+      ]);
+      if (context?.queryClient) {
+        context.queryClient.setQueryData(
+          ["questions-list", "All", "", "newest"],
+          initialQuestions,
+        );
+        context.queryClient.setQueryData(
+          ["knowledge-list", "All", "", "newest"],
+          initialKnowledge,
+        );
+      }
+      return { initialQuestions, initialKnowledge };
+    } catch {
+      return { initialQuestions: [], initialKnowledge: [] };
+    }
+  },
   head: () => ({
     meta: createSeoMeta({
       title: "Questions & Peer Advisory — The Relay",
@@ -438,7 +459,8 @@ export function InsightsIndexPage() {
     }
   }, [isLoaded, isSignedIn, onboardingData, navigate]);
 
-  const { data: communityProfile } = useQuery({
+  const preloadedCommunityProfile = onboardingData?.communityProfile;
+  const { data: fetchedCommunityProfile } = useQuery({
     queryKey: ["community-profile", userId],
     queryFn: async () => {
       if (!isSignedIn) return null;
@@ -449,10 +471,12 @@ export function InsightsIndexPage() {
         isSignedIn &&
         onboardingData?.isAuthenticated &&
         onboardingData?.hasChosenRole &&
-        !currentUserBusiness,
+        !currentUserBusiness &&
+        preloadedCommunityProfile === undefined,
     ),
     staleTime: 1000 * 60 * 2,
   });
+  const communityProfile = preloadedCommunityProfile !== undefined ? preloadedCommunityProfile : fetchedCommunityProfile;
 
   const isCommunityMember =
     Boolean(isSignedIn) &&
@@ -464,6 +488,8 @@ export function InsightsIndexPage() {
     selectedTopic === "All" && !appliedSearch.trim() && selectedSort === "newest";
   const isDefaultKnowledgeView =
     selectedTopic === "All" && !appliedSearch.trim() && selectedSort === "newest";
+
+  const loaderData = Route.useLoaderData();
 
   // Filtered Questions Query
   const {
@@ -485,6 +511,9 @@ export function InsightsIndexPage() {
       const data = await getQuestions({ data: filterData });
       return (data as Question[]) || [];
     },
+    initialData: isDefaultQuestionsView
+      ? ((loaderData?.initialQuestions as Question[]) || undefined)
+      : undefined,
     staleTime: 1000 * 60 * 2,
   });
 
@@ -495,7 +524,7 @@ export function InsightsIndexPage() {
   } = useQuery<KnowledgeInsight[]>({
     queryKey: ["knowledge-list", selectedTopic, appliedSearch, selectedSort],
     queryFn: async () => {
-      const filterData: any = { limit: isDefaultKnowledgeView ? 200 : 100 };
+      const filterData: any = { limit: 100 };
       if (selectedTopic && selectedTopic !== "All") {
         filterData.topic = selectedTopic;
       }
@@ -508,6 +537,9 @@ export function InsightsIndexPage() {
       const data = await getKnowledgeInsights({ data: filterData });
       return (data as KnowledgeInsight[]) || [];
     },
+    initialData: isDefaultKnowledgeView
+      ? ((loaderData?.initialKnowledge as KnowledgeInsight[]) || undefined)
+      : undefined,
     staleTime: 1000 * 60 * 2,
   });
 

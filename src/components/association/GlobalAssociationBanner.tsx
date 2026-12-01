@@ -20,8 +20,9 @@ export function GlobalAssociationBanner() {
 
   const hasBusiness = Boolean(onboardingData?.business);
 
-  // 2. Association status query (only after role has been selected and user has no business)
-  const { data: associationData } = useQuery({
+  // 2. Association status query (reuse preloaded value from onboardingData when present)
+  const preloadedAssociation = onboardingData?.association;
+  const { data: fetchedAssociationData } = useQuery({
     queryKey: ["my-association-status"],
     queryFn: async () => {
       if (!isSignedIn) return null;
@@ -32,10 +33,12 @@ export function GlobalAssociationBanner() {
         isSignedIn &&
         onboardingData?.isAuthenticated &&
         onboardingData?.hasChosenRole &&
-        !hasBusiness,
+        !hasBusiness &&
+        preloadedAssociation === undefined,
     ),
     staleTime: 1000 * 30,
   });
+  const associationData = preloadedAssociation !== undefined ? preloadedAssociation : fetchedAssociationData;
 
   // Check dismissal state for approved associations
   useEffect(() => {

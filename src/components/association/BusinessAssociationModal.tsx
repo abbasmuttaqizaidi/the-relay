@@ -79,6 +79,7 @@ export function BusinessAssociationModal() {
         toast.success(`Association request sent to ${data.companyName}! The business administrator has been notified.`);
       }
       queryClient.invalidateQueries({ queryKey: ["my-association-status"] });
+      queryClient.invalidateQueries({ queryKey: ["onboarding-status"] });
       closeModal();
       setSearchQuery("");
       setSubmittedQuery("");
@@ -100,6 +101,7 @@ export function BusinessAssociationModal() {
     onSuccess: () => {
       toast.info("Association request cancelled.");
       queryClient.invalidateQueries({ queryKey: ["my-association-status"] });
+      queryClient.invalidateQueries({ queryKey: ["onboarding-status"] });
     },
     onError: (err: any) => {
       toast.error(err.message || "Failed to cancel request.");

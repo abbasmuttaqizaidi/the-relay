@@ -222,7 +222,8 @@ function AppLayout() {
   const business = onboardingData?.business || null;
   const hasBusiness = Boolean(business);
 
-  const { data: communityProfile, isLoading: communityLoading } = useQuery({
+  const preloadedCommunityProfile = onboardingData?.communityProfile;
+  const { data: fetchedCommunityProfile, isLoading: loadingCommunity } = useQuery({
     queryKey: ["community-profile", userId],
     queryFn: async () => {
       if (!isSignedIn) return null;
@@ -234,10 +235,12 @@ function AppLayout() {
         onboardingData?.isAuthenticated &&
         onboardingData?.hasChosenRole &&
         !hasBusiness &&
-        !isFullBleedAuthRoute,
+        !isFullBleedAuthRoute &&
+        preloadedCommunityProfile === undefined,
     ),
     staleTime: 1000 * 60 * 2,
   });
+  const communityProfile = preloadedCommunityProfile !== undefined ? preloadedCommunityProfile : fetchedCommunityProfile;
   const resolvedIsCommunityMember =
     !hasBusiness &&
     (onboardingData?.profile_type === "community_member" ||
@@ -245,7 +248,7 @@ function AppLayout() {
       communityProfile?.profile_type === "community_member" ||
       communityProfile?.profile_type === "associate");
 
-  const isAuthResolving = !isLoaded || (isSignedIn && (onboardingLoading || communityLoading));
+  const isAuthResolving = !isLoaded || (isSignedIn && (onboardingLoading || loadingCommunity));
   const cachedAccountMode = typeof window !== "undefined" ? localStorage.getItem("relay_account_mode") : null;
 
   const isCommunityMember = hasBusiness
@@ -306,6 +309,7 @@ function AppLayout() {
     if (isUnchosenRole) {
       const isAllowedRoute =
         location.pathname === "/get-started" ||
+        location.pathname.startsWith("/admin") ||
         location.pathname.startsWith("/auth") ||
         location.pathname.startsWith("/login") ||
         location.pathname.startsWith("/signup");
@@ -331,6 +335,7 @@ function AppLayout() {
   if (
     isUnchosenRole &&
     location.pathname !== "/get-started" &&
+    !location.pathname.startsWith("/admin") &&
     !location.pathname.startsWith("/auth") &&
     !location.pathname.startsWith("/login") &&
     !location.pathname.startsWith("/signup")

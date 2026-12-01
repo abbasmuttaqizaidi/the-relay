@@ -6,7 +6,7 @@ export function isValidPlatformProfileType(value: unknown): value is ProfileType
   return value === "business" || value === "community_member" || value === "associate";
 }
 
-function mapUserRecord(user: any): User {
+export function mapUserRecord(user: any): User {
   return {
     id: user.id,
     clerk_user_id: user.clerk_user_id,

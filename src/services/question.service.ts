@@ -10,7 +10,7 @@ import { SITE_URL } from "../lib/seo";
 import { generateUniqueQuestionSlug, isUUID } from "../lib/slug";
 import { serverCache } from "../lib/server-cache";
 
-const SAFE_BUSINESS_SELECT = {
+const SAFE_LIST_BUSINESS_SELECT = {
   id: true,
   company_name: true,
   industry: true,
@@ -22,6 +22,10 @@ const SAFE_BUSINESS_SELECT = {
   founded_year: true,
   company_size: true,
   company_type: true,
+};
+
+const SAFE_BUSINESS_SELECT = {
+  ...SAFE_LIST_BUSINESS_SELECT,
   description: true,
 };
 
@@ -162,9 +166,20 @@ export class QuestionService {
           orderBy,
           take: filters?.limit ?? 50,
           skip: filters?.offset ?? 0,
-          include: {
+          select: {
+            id: true,
+            business_id: true,
+            title: true,
+            slug: true,
+            description: true,
+            topic: true,
+            desired_perspective: true,
+            status: true,
+            views: true,
+            created_at: true,
+            updated_at: true,
             business: {
-              select: SAFE_BUSINESS_SELECT,
+              select: SAFE_LIST_BUSINESS_SELECT,
             },
             _count: {
               select: { perspectives: true },

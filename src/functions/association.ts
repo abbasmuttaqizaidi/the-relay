@@ -266,6 +266,7 @@ export const requestBusinessAssociation = createServerFn({ method: "POST" })
     });
 
     serverCache.delete(`association:status:${userId}`);
+    serverCache.delete(`onboarding:status:${userId}`);
     return { success: true, companyName: business.company_name };
   });
 
@@ -290,6 +291,7 @@ export const cancelAssociationRequest = createServerFn({ method: "POST" })
     });
 
     serverCache.delete(`association:status:${userId}`);
+    serverCache.delete(`onboarding:status:${userId}`);
     return { success: true };
   });
 
@@ -426,6 +428,7 @@ export const respondToAssociationRequest = createServerFn({ method: "POST" })
       if (memberRecord.user.clerk_user_id) {
         serverCache.delete(`user:clerk:${memberRecord.user.clerk_user_id}`);
         serverCache.delete(`association:status:${memberRecord.user.clerk_user_id}`);
+        serverCache.delete(`onboarding:status:${memberRecord.user.clerk_user_id}`);
       }
 
       return { success: true, action: "approved" };

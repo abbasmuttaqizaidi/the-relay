@@ -1,6 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { auth } from "@clerk/tanstack-react-start/server";
-import { UserService, isValidPlatformProfileType } from "../services/user.service";
+import {
+  UserService,
+  isValidPlatformProfileType,
+  mapUserRecord,
+} from "../services/user.service";
 import { BusinessService } from "../services/business.service";
 import { ProfileType } from "../types";
 import {
@@ -75,6 +79,8 @@ export const checkOnboardingStatus = createServerFn({ method: "GET" })
           profile_type: null,
           hasChosenRole: false,
           onboardingCompleted: false,
+          communityProfile: null,
+          association: null,
         };
       }
 
@@ -85,10 +91,38 @@ export const checkOnboardingStatus = createServerFn({ method: "GET" })
         let clerkName: string | null = null;
         let clerkAvatarUrl: string | null = null;
 
-        // Fetch Clerk snapshot and DB user concurrently
-        const [clerkUser, initialDbUser] = await Promise.all([
+        const { prisma } = await import("../db/prisma.server");
+
+        // Fetch Clerk snapshot and full DB user (+ owned business & association) in 1 single SQL query
+        const [clerkUser, initialUserWithRelations] = await Promise.all([
           getClerkUserSnapshot(userId),
-          UserService.getUserByClerkId(userId),
+          prisma.user.findUnique({
+            where: { clerk_user_id: userId },
+            include: {
+              businesses: {
+                orderBy: { created_at: "asc" },
+                take: 1,
+              },
+              business_members: {
+                where: { role: { in: ["pending_associate", "associate"] } },
+                orderBy: { created_at: "desc" },
+                take: 1,
+                include: {
+                  business: {
+                    select: {
+                      id: true,
+                      company_name: true,
+                      industry: true,
+                      logo_url: true,
+                      hq_location: true,
+                      website: true,
+                      status: true,
+                    },
+                  },
+                },
+              },
+            },
+          }),
         ]);
 
         // 2. Extract email, basic identity, metadata, and dispatch welcome email asynchronously on first visit
@@ -114,8 +148,10 @@ export const checkOnboardingStatus = createServerFn({ method: "GET" })
         }
 
         // 3. Provision or reconcile Phase-1 DB user (saves email/name/avatar with profile_type: null)
-        const { prisma } = await import("../db/prisma.server");
-        let dbUser = initialDbUser;
+        let dbUser = initialUserWithRelations ? mapUserRecord(initialUserWithRelations) : null;
+        if (dbUser) {
+          serverCache.set(`user:clerk:${userId}`, dbUser, 300);
+        }
 
         if ((!dbUser || (clerkName && !dbUser.name) || (clerkAvatarUrl && !dbUser.avatar_url)) && email) {
           try {
@@ -138,14 +174,34 @@ export const checkOnboardingStatus = createServerFn({ method: "GET" })
             profile_type: null,
             hasChosenRole: false,
             onboardingCompleted: false,
+            communityProfile: null,
+            association: null,
             _skipCache: !clerkUser,
           };
         }
 
-        // 4. Check if they have a business profile
-        let business = await BusinessService.getBusinessByOwner(dbUser.id);
+        // 4. Resolve owned business & association from single-query relations (avoid sequential DB round-trips)
+        const preloadedBiz = initialUserWithRelations?.businesses?.[0];
+        let business = preloadedBiz
+          ? BusinessService.mapBusinessModel(preloadedBiz)
+          : await (async () => {
+              // Only query separately if reconciliation linked an existing DB user by email
+              if (!initialUserWithRelations) {
+                return await BusinessService.getBusinessByOwner(dbUser.id);
+              }
+              return null;
+            })();
 
-        if (!business && email) {
+        if (business) {
+          serverCache.set(`business:owner:${dbUser.id}`, business, 300);
+        } else {
+          serverCache.set(`business:owner:${dbUser.id}`, null, 300);
+        }
+
+        const isKnownNonOwnerRole =
+          dbUser.profile_type === "community_member" || dbUser.profile_type === "associate";
+
+        if (!business && email && !isKnownNonOwnerRole) {
           const fallbackBiz = await serverCache.getOrSet(
             `business:owner-email-fallback:${dbUser.id}`,
             300,
@@ -186,6 +242,23 @@ export const checkOnboardingStatus = createServerFn({ method: "GET" })
             BusinessService.invalidateBusinessCache(business.id, dbUser.id);
             serverCache.set(`business:owner:${dbUser.id}`, business, 300);
           }
+        }
+
+        const memberRecord = !business ? initialUserWithRelations?.business_members?.[0] : null;
+        const association = memberRecord
+          ? {
+              id: memberRecord.id,
+              status: (memberRecord.role === "associate" ? "approved" : "pending") as "approved" | "pending",
+              role: memberRecord.role,
+              requestedAt:
+                memberRecord.created_at instanceof Date
+                  ? memberRecord.created_at.toISOString()
+                  : String(memberRecord.created_at),
+              business: memberRecord.business,
+            }
+          : null;
+        if (initialUserWithRelations) {
+          serverCache.set(`association:status:${userId}`, association, 30);
         }
 
         let completedExchanges = 0;
@@ -269,6 +342,8 @@ export const checkOnboardingStatus = createServerFn({ method: "GET" })
           hasBusiness: !!business,
           dbUserExists: true,
           business,
+          communityProfile: !business ? dbUser : null,
+          association,
           profile_type: phaseState.profile_type,
           hasChosenRole: phaseState.hasChosenRole,
           onboardingCompleted: phaseState.onboardingCompleted,
@@ -297,6 +372,8 @@ export const checkOnboardingStatus = createServerFn({ method: "GET" })
         profile_type: null,
         hasChosenRole: false,
         onboardingCompleted: false,
+        communityProfile: null,
+        association: null,
         error: error instanceof Error ? error.message : "Unauthorized Check",
       };
     }

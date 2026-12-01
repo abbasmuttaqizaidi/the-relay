@@ -216,8 +216,9 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
   const hasBusiness = Boolean(business);
   const isApproved = business?.status === "approved";
 
-  // Only resolve community contributor profile after role is confirmed and user does NOT own a business
-  const { data: communityProfile, isLoading: loadingCommunity } = useQuery({
+  // Only resolve community contributor profile separately if not already included in onboardingData
+  const preloadedCommunityProfile = onboardingData?.communityProfile;
+  const { data: fetchedCommunityProfile, isLoading: loadingCommunity } = useQuery({
     queryKey: ["community-profile", userId],
     queryFn: async () => {
       if (!isSignedIn) return null;
@@ -229,10 +230,12 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
         onboardingData?.isAuthenticated &&
         onboardingData?.hasChosenRole &&
         !hasBusiness &&
-        !isFullBleedAuthRoute,
+        !isFullBleedAuthRoute &&
+        preloadedCommunityProfile === undefined,
     ),
     staleTime: 1000 * 60 * 2,
   });
+  const communityProfile = preloadedCommunityProfile !== undefined ? preloadedCommunityProfile : fetchedCommunityProfile;
 
   const isAuthResolving = !isLoaded || (isSignedIn && (loadingOnboarding || loadingCommunity));
   const cachedAccountMode = typeof window !== "undefined" ? localStorage.getItem("relay_account_mode") : null;

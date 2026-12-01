@@ -227,6 +227,7 @@ function SimpleCommunityMemberProfilePage() {
 
       toast.success("Profile updated successfully!");
       queryClient.invalidateQueries({ queryKey: ["community-profile"] });
+      queryClient.invalidateQueries({ queryKey: ["onboarding-status"] });
     } catch (err: any) {
       toast.error(err.message || "Failed to update profile.");
     } finally {

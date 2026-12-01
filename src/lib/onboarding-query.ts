@@ -42,6 +42,12 @@ export function primeOnboardingStatus(
 
   if (userId) {
     queryClient.setQueryData(["onboarding-status", userId], status);
+    if ("communityProfile" in status) {
+      queryClient.setQueryData(["community-profile", userId], (status as any).communityProfile ?? null);
+    }
+    if ("association" in status) {
+      queryClient.setQueryData(["my-association-status"], (status as any).association ?? null);
+    }
   }
 }
 
