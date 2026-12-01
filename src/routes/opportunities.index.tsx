@@ -424,10 +424,10 @@ export function OpportunitiesPage() {
     if (onboardingData && onboardingData.isAuthenticated) {
       if (!onboardingData.hasChosenRole) {
         navigate({ to: "/get-started", replace: true });
-      } else if (onboardingData.userType === "community_member") {
+      } else if (onboardingData.profile_type === "community_member" || onboardingData.profile_type === "associate") {
         toast.info("The Opportunities Board is exclusively for Verified Businesses.");
         navigate({ to: "/insights", replace: true });
-      } else if (onboardingData.userType === "business" && !onboardingData.hasBusiness) {
+      } else if (onboardingData.profile_type === "business" && !onboardingData.hasBusiness) {
         navigate({ to: "/onboarding", replace: true });
       }
     }
@@ -854,7 +854,8 @@ export function OpportunitiesPage() {
       (!onboardingData ||
         !onboardingData.hasChosenRole ||
         !onboardingData.hasBusiness ||
-        onboardingData.userType === "community_member"))
+        onboardingData.profile_type === "community_member" ||
+        onboardingData.profile_type === "associate"))
   ) {
     return (
       <div className="min-h-[70vh] bg-white flex flex-col items-center justify-center gap-3 font-sans">

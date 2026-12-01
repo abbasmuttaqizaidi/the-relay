@@ -74,7 +74,7 @@ export function UserAvatarDropdown({
       if (!user) return null;
       return await getMyAssociationStatus();
     },
-    enabled: Boolean(user?.id && !hasBusiness),
+    enabled: Boolean(user?.id && onboardingData?.hasChosenRole && !hasBusiness),
     staleTime: 1000 * 30,
   });
 

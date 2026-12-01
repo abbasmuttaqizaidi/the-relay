@@ -125,6 +125,8 @@ type AdminUser = {
   clerk_user_id: string;
   name: string;
   email: string;
+  profile_type?: string | null;
+  is_platform_user?: boolean;
   created_at: string;
   business: {
     id: string;
@@ -1035,9 +1037,13 @@ function AdminDashboard() {
                                 </a>
                               </div>
                             </div>
+                          ) : user.profile_type ? (
+                            <span className="font-mono text-[10px] text-slate-600 uppercase font-semibold">
+                              {user.profile_type} (Platform User)
+                            </span>
                           ) : (
-                            <span className="font-mono text-[10px] text-slate-400 uppercase font-semibold">
-                              Not Onboarded
+                            <span className="font-mono text-[10px] text-amber-600 uppercase font-semibold">
+                              Clerk Only (profile_type: null)
                             </span>
                           )}
                         </TableCell>

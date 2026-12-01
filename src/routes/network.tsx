@@ -112,8 +112,8 @@ function NetworkDirectoryPage() {
     if (onboardingData && onboardingData.isAuthenticated) {
       if (!onboardingData.hasChosenRole) {
         navigate({ to: "/get-started", replace: true });
-      } else if (onboardingData.userType === "community_member" || !onboardingData.hasBusiness) {
-        if (onboardingData.userType === "business") {
+      } else if (onboardingData.profile_type === "community_member" || onboardingData.profile_type === "associate" || !onboardingData.hasBusiness) {
+        if (onboardingData.profile_type === "business") {
           navigate({ to: "/onboarding", replace: true });
         } else {
           toast.info("The Network Directory is exclusively for Verified Businesses.");

@@ -432,7 +432,7 @@ export function InsightsIndexPage() {
       isLoaded &&
       isSignedIn &&
       onboardingData?.isAuthenticated &&
-      (!onboardingData.hasChosenRole || !onboardingData.userType)
+      (!onboardingData.hasChosenRole || !onboardingData.profile_type)
     ) {
       navigate({ to: "/get-started", replace: true });
     }
@@ -457,8 +457,8 @@ export function InsightsIndexPage() {
   const isCommunityMember =
     Boolean(isSignedIn) &&
     (!currentUserBusiness ||
-      communityProfile?.type === "community_member" ||
-      communityProfile?.type === "associate");
+      communityProfile?.profile_type === "community_member" ||
+      communityProfile?.profile_type === "associate");
 
   const isDefaultQuestionsView =
     selectedTopic === "All" && !appliedSearch.trim() && selectedSort === "newest";

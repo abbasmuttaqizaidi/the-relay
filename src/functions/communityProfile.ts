@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { auth } from "@clerk/tanstack-react-start/server";
 import { UserService } from "../services/user.service";
-import { updateCommunityProfileSchema, setUserTypeSchema } from "../validators";
+import { updateCommunityProfileSchema, setProfileTypeSchema } from "../validators";
 import { prisma } from "../db/prisma.server";
 import { serverCache } from "../lib/server-cache";
 import {
@@ -9,6 +9,7 @@ import {
   updateClerkPublicMetadata,
 } from "../lib/clerk-metadata.server";
 import { User } from "../types";
+import { isValidPlatformProfileType } from "../services/user.service";
 
 async function resolveOrCreateUser(userId: string): Promise<User | null> {
   let user = await UserService.getUserByClerkId(userId);
@@ -84,7 +85,7 @@ async function resolveOrCreateUser(userId: string): Promise<User | null> {
           id: updated.id,
           clerk_user_id: updated.clerk_user_id,
           email: updated.email,
-          type: (updated.type as any) || "community_member",
+          profile_type: isValidPlatformProfileType(updated.profile_type) ? updated.profile_type : null,
           name: updated.name,
           handle: updated.handle,
           title: updated.title,
@@ -101,13 +102,14 @@ async function resolveOrCreateUser(userId: string): Promise<User | null> {
       }
     }
 
+    // Passive Phase-1 provisioning preserves profile_type: null until role selection
     const created = await prisma.user.create({
       data: {
         clerk_user_id: userId,
         email,
         name,
         handle: genHandle,
-        type: "community_member",
+        profile_type: null,
         avatar_type: "photo",
         avatar_url: photoUrl,
       },
@@ -116,7 +118,7 @@ async function resolveOrCreateUser(userId: string): Promise<User | null> {
       id: created.id,
       clerk_user_id: created.clerk_user_id,
       email: created.email,
-      type: "community_member",
+      profile_type: null,
       name: created.name,
       handle: created.handle,
       title: created.title,
@@ -178,7 +180,6 @@ export const saveCommunityProfile = createServerFn({ method: "POST" })
     try {
       await updateClerkPublicMetadata(authSession.userId, {
         role_selected: true,
-        account_type: "community_member",
         profile_type: "community_member",
         onboarding_completed: true,
       });
@@ -190,8 +191,8 @@ export const saveCommunityProfile = createServerFn({ method: "POST" })
     return updated;
   });
 
-export const setUserAccountType = createServerFn({ method: "POST" })
-  .inputValidator(setUserTypeSchema)
+export const setUserProfileType = createServerFn({ method: "POST" })
+  .inputValidator(setProfileTypeSchema)
   .handler(async ({ data }) => {
     const authSession = await auth();
     if (!authSession.userId) {
@@ -203,12 +204,11 @@ export const setUserAccountType = createServerFn({ method: "POST" })
       throw new Error("Failed to find or initialize user account.");
     }
 
-    const updatedUser = await UserService.setUserType(user.id, data.type);
+    const updatedUser = await UserService.setProfileType(user.id, data.profile_type);
 
     await updateClerkPublicMetadata(authSession.userId, {
       role_selected: true,
-      account_type: data.type,
-      profile_type: data.type,
+      profile_type: data.profile_type,
       onboarding_completed: false,
     });
 

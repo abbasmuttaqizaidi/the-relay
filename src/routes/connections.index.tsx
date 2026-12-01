@@ -95,7 +95,7 @@ function ExchangeHubListingPage() {
     if (onboardingData && onboardingData.isAuthenticated && !onboardingData.hasBusiness) {
       if (!onboardingData.hasChosenRole) {
         navigate({ to: "/get-started", replace: true });
-      } else if (onboardingData.userType === "business") {
+      } else if (onboardingData.profile_type === "business") {
         navigate({ to: "/onboarding", replace: true });
       } else {
         toast.info("The Exchange Hub is exclusively for Verified Businesses.");

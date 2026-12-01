@@ -11,13 +11,14 @@ export type InterestStatus = "pending" | "accepted" | "declined" | "withdrawn" |
 // DATABASE MODELS
 // ---------------------------------------------------------
 
-export type UserType = "business" | "community_member" | "associate";
+export type ProfileType = "business" | "community_member" | "associate";
+export type UserType = ProfileType;
 
 export interface User {
   id: string; // UUID
   clerk_user_id: string;
   email: string | null;
-  type?: UserType;
+  profile_type?: ProfileType | null;
   name?: string | null;
   handle?: string | null;
   title?: string | null;
@@ -286,6 +287,9 @@ export interface Notification {
 export interface CreateUserDTO {
   clerk_user_id: string;
   email?: string;
+  name?: string | null;
+  avatar_url?: string | null;
+  avatar_type?: string | null;
 }
 
 export interface CreateBusinessDTO {

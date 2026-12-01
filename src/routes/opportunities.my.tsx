@@ -182,7 +182,7 @@ function MyOpportunitiesPage() {
     } else if (onboardingData && onboardingData.isAuthenticated && !onboardingData.hasBusiness) {
       if (!onboardingData.hasChosenRole) {
         navigate({ to: "/get-started", replace: true });
-      } else if (onboardingData.userType === "business") {
+      } else if (onboardingData.profile_type === "business") {
         toast.error("Please register your business profile first.", {
           id: "my-opps-onboarding-redirect",
         });

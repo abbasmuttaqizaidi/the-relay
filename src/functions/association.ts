@@ -397,7 +397,7 @@ export const respondToAssociationRequest = createServerFn({ method: "POST" })
 
       await prisma.user.update({
         where: { id: memberRecord.user_id },
-        data: { type: "associate" },
+        data: { profile_type: "associate" },
       });
 
       // 1. Create In-app Notification for the requestor

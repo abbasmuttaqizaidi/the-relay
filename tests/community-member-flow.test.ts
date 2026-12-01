@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { updateCommunityProfileSchema, setUserTypeSchema } from "../src/validators";
+import { updateCommunityProfileSchema, setProfileTypeSchema } from "../src/validators";
 
 describe("Community Member Contributor Flow & Validation", () => {
   it("validates valid community member profile submission", () => {
@@ -28,12 +28,12 @@ describe("Community Member Contributor Flow & Validation", () => {
     expect(res.success).toBe(false);
   });
 
-  it("strictly accepts only allowed user types (business | community_member | associate)", () => {
-    expect(setUserTypeSchema.safeParse({ type: "business" }).success).toBe(true);
-    expect(setUserTypeSchema.safeParse({ type: "community_member" }).success).toBe(true);
-    expect(setUserTypeSchema.safeParse({ type: "associate" }).success).toBe(true);
-    expect(setUserTypeSchema.safeParse({ type: "admin" }).success).toBe(false);
-    expect(setUserTypeSchema.safeParse({ type: "guest" }).success).toBe(false);
+  it("strictly accepts only allowed profile_type values (business | community_member | associate)", () => {
+    expect(setProfileTypeSchema.safeParse({ profile_type: "business" }).success).toBe(true);
+    expect(setProfileTypeSchema.safeParse({ profile_type: "community_member" }).success).toBe(true);
+    expect(setProfileTypeSchema.safeParse({ profile_type: "associate" }).success).toBe(true);
+    expect(setProfileTypeSchema.safeParse({ profile_type: "admin" }).success).toBe(false);
+    expect(setProfileTypeSchema.safeParse({ profile_type: "guest" }).success).toBe(false);
   });
 
   it("ensures serverCache supports both delete() and del() without throwing errors", async () => {

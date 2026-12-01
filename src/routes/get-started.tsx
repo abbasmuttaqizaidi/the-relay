@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, User, ArrowRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { setUserAccountType } from "../functions/communityProfile";
+import { setUserProfileType } from "../functions/communityProfile";
 import { safeSignOut } from "@/lib/logout";
 import {
   fetchOnboardingStatusForQuery,
@@ -22,19 +22,19 @@ export const Route = createFileRoute("/get-started")({
       }
 
       // If user has not chosen a role yet (profile_type is null), strictly stay on /get-started
-      if (!status.hasChosenRole || !status.userType) {
+      if (!status.hasChosenRole || !status.profile_type) {
         return { status };
       }
 
       // If user has already chosen a role, route to their active surface
-      if (status.userType === "business") {
+      if (status.profile_type === "business") {
         if (!status.hasBusiness) {
           throw redirect({ to: "/onboarding", replace: true });
         }
         throw redirect({ to: "/opportunities", replace: true });
       }
 
-      if (status.userType === "community_member") {
+      if (status.profile_type === "community_member" || status.profile_type === "associate") {
         throw redirect({ to: "/insights", replace: true });
       }
 
@@ -81,17 +81,20 @@ function GetStartedPage() {
       return;
     }
 
-    if (!onboardingStatus?.isAuthenticated || !onboardingStatus.hasChosenRole || !onboardingStatus.userType) {
+    if (!onboardingStatus?.isAuthenticated || !onboardingStatus.hasChosenRole || !onboardingStatus.profile_type) {
       return;
     }
 
-    if (onboardingStatus.userType === "business") {
+    if (onboardingStatus.profile_type === "business") {
       if (!onboardingStatus.hasBusiness) {
         navigate({ to: "/onboarding", replace: true });
       } else {
         navigate({ to: "/opportunities", replace: true });
       }
-    } else if (onboardingStatus.userType === "community_member") {
+    } else if (
+      onboardingStatus.profile_type === "community_member" ||
+      onboardingStatus.profile_type === "associate"
+    ) {
       navigate({ to: "/insights", replace: true });
     }
   }, [isLoaded, isSignedIn, onboardingStatus, navigate]);
@@ -103,7 +106,7 @@ function GetStartedPage() {
     setLoading(true);
 
     try {
-      const updatedUser = await setUserAccountType({ data: { type: role } });
+      const updatedUser = await setUserProfileType({ data: { profile_type: role } });
 
       // Cancel any in-flight onboarding-status fetch so a stale pre-selection response
       // cannot overwrite the updated role cache and bounce the user back to /get-started.
@@ -118,9 +121,9 @@ function GetStartedPage() {
       const nextStatus = (prev: any) => ({
         ...(prev || {}),
         isAuthenticated: true,
+        isPlatformUser: true,
         dbUserExists: true,
         hasChosenRole: true,
-        userType: role,
         profile_type: role,
         onboardingCompleted: false,
       });

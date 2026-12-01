@@ -474,7 +474,7 @@ export const updateCommunityProfileSchema = z.object({
   linkedin_url: z.string().trim().optional().nullable(),
 });
 
-export const setUserTypeSchema = z.object({
-  type: z.enum(["business", "community_member", "associate"]),
+export const setProfileTypeSchema = z.object({
+  profile_type: z.enum(["business", "community_member", "associate"]),
 });
 

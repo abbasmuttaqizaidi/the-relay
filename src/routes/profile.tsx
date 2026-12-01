@@ -111,7 +111,7 @@ function SimpleCommunityMemberProfilePage() {
     if (onboardingData && onboardingData.isAuthenticated) {
       if (!onboardingData.hasChosenRole) {
         navigate({ to: "/get-started", replace: true });
-      } else if (onboardingData.userType === "business" && !onboardingData.hasBusiness) {
+      } else if (onboardingData.profile_type === "business" && !onboardingData.hasBusiness) {
         navigate({ to: "/onboarding", replace: true });
       }
     }
@@ -217,7 +217,7 @@ function SimpleCommunityMemberProfilePage() {
   };
 
   const business = onboardingData?.business;
-  const isCommunityMember = (!business || business?.status !== "approved" || dbProfile?.type === "community_member" || dbProfile?.type === "associate");
+  const isCommunityMember = (!business || business?.status !== "approved" || dbProfile?.profile_type === "community_member" || dbProfile?.profile_type === "associate");
   const effectiveName = displayName.trim() || clerkUser?.fullName || "Community Contributor";
   const userInitial = effectiveName ? effectiveName.charAt(0).toUpperCase() : "U";
   const activeHandle = handle

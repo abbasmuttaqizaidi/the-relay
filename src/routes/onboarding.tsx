@@ -535,7 +535,8 @@ function OnboardingPage() {
             company_name: companyName.trim(),
             status: businessStatus || "pending",
           },
-          userType: "business",
+          isPlatformUser: true,
+          profile_type: "business",
           hasChosenRole: true,
           onboardingCompleted: true,
         }));

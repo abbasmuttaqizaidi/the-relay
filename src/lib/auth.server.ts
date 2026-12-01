@@ -1,18 +1,26 @@
 import { auth } from "@clerk/tanstack-react-start/server";
-import { UserService } from "../services/user.service";
+import { UserService, isValidPlatformProfileType } from "../services/user.service";
 import { User } from "../types";
 import { prisma } from "../db/prisma.server";
 import { getClerkUserSnapshot, triggerWelcomeEmailInBackground } from "./clerk-metadata.server";
 import { serverCache } from "./server-cache";
 
+function extractClerkIdentity(clerkUser: Awaited<ReturnType<typeof getClerkUserSnapshot>>) {
+  const name = clerkUser
+    ? [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ") ||
+      clerkUser.username ||
+      null
+    : null;
+  const avatar_url = clerkUser?.imageUrl || null;
+  return { name, avatar_url };
+}
+
 /**
- * Resolves the authenticated user on the server side using the request context.
+ * Resolves a Phase-2 activated platform user on the server side.
  *
- * Clerk Integration Flow:
- * 1. Extract Clerk User ID from the request context using auth().
- * 2. Lookup the user mapping in the database.
- * 3. If the user doesn't exist, automatically create the user row in the database.
- * 4. Return the database User model.
+ * Phase 1 (Clerk authenticated, profile_type === null) users MAY exist in `users`
+ * with synced email/name/avatar_url, but are NOT treated as active platform users
+ * until `profile_type` is chosen ("business" | "community_member" | "associate").
  */
 export async function getAuthenticatedUser(): Promise<User> {
   const { userId } = await auth();
@@ -21,32 +29,17 @@ export async function getAuthenticatedUser(): Promise<User> {
     throw new Error("Unauthorized: Missing Clerk authentication session context.");
   }
 
-  // Strictly verify that the user exists in the database Users table
   let dbUser = await UserService.getUserByClerkId(userId);
   if (!dbUser) {
     try {
       const clerkUser = await getClerkUserSnapshot(userId);
       const email = clerkUser?.email || "";
       if (email) {
-        const userByEmail = await prisma.user.findFirst({
-          where: { email: { equals: email, mode: "insensitive" } },
-        });
-        if (userByEmail) {
-          await prisma.user.update({
-            where: { id: userByEmail.id },
-            data: { clerk_user_id: userId },
-          });
-          dbUser = {
-            id: userByEmail.id,
-            clerk_user_id: userId,
-            email: userByEmail.email,
-            created_at: userByEmail.created_at.toISOString(),
-          };
-          serverCache.set(`user:clerk:${userId}`, dbUser, 300);
-        } else {
-          dbUser = await UserService.createUser({ clerk_user_id: userId, email });
-          serverCache.set(`user:clerk:${userId}`, dbUser, 300);
-        }
+        dbUser = await UserService.reconcileByClerkAndEmail(
+          userId,
+          email,
+          extractClerkIdentity(clerkUser),
+        );
       }
     } catch (resolveErr) {
       console.error("[getAuthenticatedUser] Email resolution fallback error:", resolveErr);
@@ -59,12 +52,18 @@ export async function getAuthenticatedUser(): Promise<User> {
     );
   }
 
+  if (!isValidPlatformProfileType(dbUser.profile_type)) {
+    throw new Error(
+      "Unauthorized: Platform profile setup is incomplete. Please select a profile_type first.",
+    );
+  }
+
   return dbUser;
 }
 
 /**
- * Resolves the authenticated user on the server side during onboarding,
- * automatically creating the user row in the database if they are newly signed up on Clerk.
+ * Resolves the authenticated Clerk user on the server side during Phase-1/Phase-2 onboarding,
+ * syncing email/name/avatar from Clerk into DB while leaving `profile_type` null until chosen.
  */
 export async function resolveOrCreateUserDuringOnboarding(): Promise<User> {
   const { userId } = await auth();
@@ -73,13 +72,13 @@ export async function resolveOrCreateUserDuringOnboarding(): Promise<User> {
     throw new Error("Unauthorized: Missing Clerk authentication session context.");
   }
 
-  // Fetch Clerk snapshot and DB user in parallel
   const [clerkUser, existingDbUser] = await Promise.all([
     getClerkUserSnapshot(userId),
     UserService.getUserByClerkId(userId),
   ]);
 
   const email = clerkUser?.email || existingDbUser?.email || "";
+  const clerkIdentity = extractClerkIdentity(clerkUser);
 
   if (!email) {
     throw new Error("Conflict: A verified email address must exist in Clerk to complete sign up.");
@@ -87,28 +86,39 @@ export async function resolveOrCreateUserDuringOnboarding(): Promise<User> {
 
   let dbUser: User | null = existingDbUser;
   if (!dbUser) {
-    console.log(`[Clerk Auth Sync] Registering new Clerk user during onboarding: ${userId}`);
-    dbUser = await UserService.reconcileByClerkAndEmail(userId, email);
+    console.log(`[Clerk Auth Sync] Provisioning Phase-1 Clerk user in DB: ${userId}`);
+    dbUser = await UserService.reconcileByClerkAndEmail(userId, email, clerkIdentity);
 
-    // Trigger welcome email via Resend asynchronously if not already sent
     if (clerkUser && !clerkUser.privateMetadata?.welcome_email_sent) {
-      const name = [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ");
-      triggerWelcomeEmailInBackground(userId, email, name || undefined);
+      triggerWelcomeEmailInBackground(userId, email, clerkIdentity.name || undefined);
     }
-  } else if (!dbUser.email) {
-    // Sync email in database if it was somehow missing
+  } else if (!dbUser.email || (clerkIdentity.name && !dbUser.name) || (clerkIdentity.avatar_url && !dbUser.avatar_url)) {
     const updated = await prisma.user.update({
       where: { id: dbUser.id },
-      data: { email },
+      data: {
+        email,
+        ...(clerkIdentity.name && !dbUser.name ? { name: clerkIdentity.name } : {}),
+        ...(clerkIdentity.avatar_url && !dbUser.avatar_url
+          ? { avatar_url: clerkIdentity.avatar_url, avatar_type: "photo" }
+          : {}),
+      },
     });
     dbUser = {
       id: updated.id,
       clerk_user_id: updated.clerk_user_id,
       email: updated.email,
+      profile_type: isValidPlatformProfileType(updated.profile_type) ? updated.profile_type : null,
+      name: updated.name || null,
+      handle: updated.handle || null,
+      title: updated.title || null,
+      bio: updated.bio || null,
+      avatar_type: updated.avatar_type || "monogram",
+      avatar_url: updated.avatar_url || null,
+      expertise_domain: updated.expertise_domain || null,
+      linkedin_url: updated.linkedin_url || null,
       created_at: updated.created_at.toISOString(),
     };
 
-    // Update cache
     serverCache.set(`user:clerk:${updated.clerk_user_id}`, dbUser, 300);
   }
 

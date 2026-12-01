@@ -56,9 +56,10 @@ export function CommunityMemberBanner() {
 
   const resolvedIsCommunityMember =
     !hasBusiness &&
-    (onboardingData?.userType === "community_member" ||
-      communityProfile?.type === "community_member" ||
-      communityProfile?.type === "associate");
+    (onboardingData?.profile_type === "community_member" ||
+      onboardingData?.profile_type === "associate" ||
+      communityProfile?.profile_type === "community_member" ||
+      communityProfile?.profile_type === "associate");
 
   const isCommunityMember = hasBusiness
     ? false

@@ -279,7 +279,7 @@ export function InsightDiscussionSection({
         .then((profile) => {
           if (profile) {
             setCommunityUser(profile);
-            if (profile.type === "community_member" && !currentUserBusiness) {
+            if (profile.profile_type === "community_member" && !currentUserBusiness) {
               setSelectedRole("general_public");
             }
           }
@@ -1119,7 +1119,7 @@ export function InsightDiscussionSection({
               <button
                 type="button"
                 onClick={() => {
-                  if (currentUserBusiness || communityUser?.type === "associate") {
+                  if (currentUserBusiness || communityUser?.profile_type === "associate") {
                     setSelectedRole("business_member");
                     setShowIdentitySwitch(false);
                   } else {

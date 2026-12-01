@@ -41,10 +41,10 @@ describe("Onboarding Sync & Non-Blocking Welcome Email", () => {
     clearRecentOnboardingStatus();
     mockCheckOnboardingStatus.mockResolvedValueOnce({
       isAuthenticated: false,
+      isPlatformUser: false,
       hasBusiness: false,
       dbUserExists: false,
       legalAckAccepted: false,
-      userType: null,
       profile_type: null,
       hasChosenRole: false,
       onboardingCompleted: false,
@@ -66,10 +66,10 @@ describe("Onboarding Sync & Non-Blocking Welcome Email", () => {
     const queryClient = new QueryClient();
     const resolvedStatus = {
       isAuthenticated: true,
+      isPlatformUser: false,
       hasBusiness: false,
       dbUserExists: true,
       legalAckAccepted: false,
-      userType: null,
       profile_type: null,
       hasChosenRole: false,
       onboardingCompleted: false,

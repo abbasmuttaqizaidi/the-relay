@@ -13,11 +13,11 @@ describe("Strict Standard Sign-Up Resolver (resolveAuthTarget)", () => {
     const target = resolveAuthTarget({
       status: {
         isAuthenticated: true,
+        isPlatformUser: false,
         hasChosenRole: false,
         onboardingCompleted: false,
         hasBusiness: false,
         profile_type: null,
-        userType: null,
       },
     });
     expect(target).toBe("/get-started");
@@ -27,9 +27,9 @@ describe("Strict Standard Sign-Up Resolver (resolveAuthTarget)", () => {
     const target = resolveAuthTarget({
       status: {
         isAuthenticated: true,
+        isPlatformUser: false,
         hasChosenRole: false,
         profile_type: null,
-        userType: null,
       },
       returnUrl: "/insights",
     });
@@ -40,6 +40,7 @@ describe("Strict Standard Sign-Up Resolver (resolveAuthTarget)", () => {
     const target = resolveAuthTarget({
       status: {
         isAuthenticated: true,
+        isPlatformUser: false,
         hasChosenRole: false,
         onboardingCompleted: false,
         hasBusiness: false,
@@ -53,9 +54,10 @@ describe("Strict Standard Sign-Up Resolver (resolveAuthTarget)", () => {
     const target = resolveAuthTarget({
       status: {
         isAuthenticated: true,
+        isPlatformUser: true,
         hasChosenRole: true,
         onboardingCompleted: false,
-        userType: "business",
+        profile_type: "business",
         hasBusiness: false,
       },
     });
@@ -66,9 +68,10 @@ describe("Strict Standard Sign-Up Resolver (resolveAuthTarget)", () => {
     const target = resolveAuthTarget({
       status: {
         isAuthenticated: true,
+        isPlatformUser: true,
         hasChosenRole: true,
         onboardingCompleted: true,
-        userType: "business",
+        profile_type: "business",
         hasBusiness: true,
         business: { id: "biz_123", status: "verified" },
       },
@@ -80,9 +83,10 @@ describe("Strict Standard Sign-Up Resolver (resolveAuthTarget)", () => {
     const target = resolveAuthTarget({
       status: {
         isAuthenticated: true,
+        isPlatformUser: true,
         hasChosenRole: true,
         onboardingCompleted: true,
-        userType: "community_member",
+        profile_type: "community_member",
         hasBusiness: false,
       },
     });

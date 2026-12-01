@@ -1,13 +1,17 @@
 import { prisma } from "../db/prisma.server";
-import { User, CreateUserDTO, UpdateCommunityProfileDTO, UserType } from "../types";
+import { User, CreateUserDTO, UpdateCommunityProfileDTO, ProfileType } from "../types";
 import { serverCache } from "../lib/server-cache";
+
+export function isValidPlatformProfileType(value: unknown): value is ProfileType {
+  return value === "business" || value === "community_member" || value === "associate";
+}
 
 function mapUserRecord(user: any): User {
   return {
     id: user.id,
     clerk_user_id: user.clerk_user_id,
     email: user.email,
-    type: (user.type as UserType) || "business",
+    profile_type: isValidPlatformProfileType(user.profile_type) ? user.profile_type : null,
     name: user.name || null,
     handle: user.handle || null,
     title: user.title || null,
@@ -24,7 +28,8 @@ const inFlightUserByClerkId = new Map<string, Promise<User | null>>();
 
 export class UserService {
   /**
-   * Creates a new user row in the database via Prisma, mapping the Clerk User ID.
+   * Creates a Phase-1 user row in the database from Clerk identity.
+   * profile_type intentionally stays null until Phase-2 role selection.
    */
   static async createUser(dto: CreateUserDTO): Promise<User> {
     try {
@@ -32,10 +37,14 @@ export class UserService {
         data: {
           clerk_user_id: dto.clerk_user_id,
           email: dto.email || null,
+          name: dto.name || null,
+          avatar_url: dto.avatar_url || null,
+          avatar_type: dto.avatar_url ? "photo" : dto.avatar_type || "monogram",
+          profile_type: null,
         },
       });
       const mappedUser = mapUserRecord(user);
-      
+
       // Cache the new user mapping
       serverCache.set(`user:clerk:${user.clerk_user_id}`, mappedUser, 300);
       return mappedUser;
@@ -82,12 +91,33 @@ export class UserService {
   }
 
   /**
-   * Reconciles a missing Clerk ID against an existing email-matched user, or creates a new user row,
-   * preserving all existing profile columns in cache.
+   * Reconciles a missing Clerk ID against an existing email-matched user, or creates a new Phase-1 user row,
+   * syncing basic Clerk identity fields while preserving profile_type = null until role selection.
    */
-  static async reconcileByClerkAndEmail(clerkUserId: string, email: string): Promise<User> {
+  static async reconcileByClerkAndEmail(
+    clerkUserId: string,
+    email: string,
+    clerkDetails?: { name?: string | null; avatar_url?: string | null },
+  ): Promise<User> {
     const existingByClerk = await UserService.getUserByClerkId(clerkUserId);
     if (existingByClerk) {
+      const needsIdentitySync =
+        (clerkDetails?.name && !existingByClerk.name) ||
+        (clerkDetails?.avatar_url && !existingByClerk.avatar_url);
+      if (needsIdentitySync) {
+        const updated = await prisma.user.update({
+          where: { id: existingByClerk.id },
+          data: {
+            ...(clerkDetails?.name && !existingByClerk.name ? { name: clerkDetails.name } : {}),
+            ...(clerkDetails?.avatar_url && !existingByClerk.avatar_url
+              ? { avatar_url: clerkDetails.avatar_url, avatar_type: "photo" }
+              : {}),
+          },
+        });
+        const mapped = mapUserRecord(updated);
+        serverCache.set(`user:clerk:${clerkUserId}`, mapped, 300);
+        return mapped;
+      }
       return existingByClerk;
     }
 
@@ -98,7 +128,13 @@ export class UserService {
     if (userByEmail) {
       const updated = await prisma.user.update({
         where: { id: userByEmail.id },
-        data: { clerk_user_id: clerkUserId },
+        data: {
+          clerk_user_id: clerkUserId,
+          ...(clerkDetails?.name && !userByEmail.name ? { name: clerkDetails.name } : {}),
+          ...(clerkDetails?.avatar_url && !userByEmail.avatar_url
+            ? { avatar_url: clerkDetails.avatar_url, avatar_type: "photo" }
+            : {}),
+        },
       });
       const mapped = mapUserRecord(updated);
       serverCache.set(`user:clerk:${clerkUserId}`, mapped, 300);
@@ -106,7 +142,12 @@ export class UserService {
     }
 
     try {
-      return await UserService.createUser({ clerk_user_id: clerkUserId, email });
+      return await UserService.createUser({
+        clerk_user_id: clerkUserId,
+        email,
+        name: clerkDetails?.name || null,
+        avatar_url: clerkDetails?.avatar_url || null,
+      });
     } catch (createErr) {
       // Handle concurrent user provisioning race (e.g. unique constraint on clerk_user_id)
       const raceUser = await prisma.user.findUnique({
@@ -131,19 +172,19 @@ export class UserService {
     try {
       const existingUser = await prisma.user.findUnique({
         where: { id: userId },
-        select: { id: true, type: true },
+        select: { id: true, profile_type: true },
       });
 
-      // Preserve existing business or associate type; only default unclassified/business-less to community_member
-      const resolvedType =
-        existingUser?.type === "business" || existingUser?.type === "associate"
-          ? existingUser.type
+      // Preserve existing business or associate profile_type; otherwise activate as community_member
+      const resolvedProfileType =
+        existingUser?.profile_type === "business" || existingUser?.profile_type === "associate"
+          ? existingUser.profile_type
           : "community_member";
 
       const user = await prisma.user.update({
         where: { id: userId },
         data: {
-          type: resolvedType,
+          profile_type: resolvedProfileType,
           name: dto.name,
           handle: dto.handle.startsWith("@") ? dto.handle : `@${dto.handle}`,
           title: dto.title,
@@ -167,13 +208,13 @@ export class UserService {
   }
 
   /**
-   * Updates a user's type explicitly (business | community_member | associate).
+   * Sets a user's Phase-2 platform profile_type explicitly (business | community_member | associate).
    */
-  static async setUserType(userId: string, type: UserType): Promise<User> {
+  static async setProfileType(userId: string, profileType: ProfileType): Promise<User> {
     try {
       const user = await prisma.user.update({
         where: { id: userId },
-        data: { type },
+        data: { profile_type: profileType },
       });
 
       const mappedUser = mapUserRecord(user);
@@ -182,8 +223,8 @@ export class UserService {
       serverCache.delete(`onboarding:status:${user.clerk_user_id}`);
       return mappedUser;
     } catch (error: any) {
-      console.error("[UserService.setUserType] Error:", error);
-      throw new Error(`Failed to set user type: ${error.message || error}`);
+      console.error("[UserService.setProfileType] Error:", error);
+      throw new Error(`Failed to set user profile_type: ${error.message || error}`);
     }
   }
 }

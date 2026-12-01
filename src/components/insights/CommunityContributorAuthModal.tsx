@@ -21,7 +21,7 @@ import {
   Gavel,
 } from "lucide-react";
 import { toast } from "sonner";
-import { saveCommunityProfile, setUserAccountType, getCommunityProfile } from "@/functions/communityProfile";
+import { saveCommunityProfile, setUserProfileType, getCommunityProfile } from "@/functions/communityProfile";
 import { postInsightComment } from "@/functions/postInsightComment";
 import { getCompanyInitials } from "@/lib/utils";
 import {
@@ -124,7 +124,7 @@ export function CommunityContributorAuthModal({
             if (dbUser.linkedin_url) setExternalLink(dbUser.linkedin_url);
 
             // If user is a business user or already completed identity setup
-            if (dbUser.type === "business") {
+            if (dbUser.profile_type === "business") {
               onOpenChange(false);
               return;
             }
@@ -304,9 +304,9 @@ export function CommunityContributorAuthModal({
       setLoading(true);
       if (isSignedIn) {
         try {
-          await setUserAccountType({ data: { type: "community_member" } });
+          await setUserProfileType({ data: { profile_type: "community_member" } });
         } catch (apiErr) {
-          console.warn("[handleTierConfirm] setUserAccountType warning:", apiErr);
+          console.warn("[handleTierConfirm] setUserProfileType warning:", apiErr);
         }
       }
       setCurrentStep(2);

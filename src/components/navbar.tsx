@@ -237,12 +237,13 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
   const isAuthResolving = !isLoaded || (isSignedIn && (loadingOnboarding || loadingCommunity));
   const cachedAccountMode = typeof window !== "undefined" ? localStorage.getItem("relay_account_mode") : null;
 
-  // A user is a community member ONLY if they DO NOT have a business profile AND their role is community_member/associate
+  // A user is a community member ONLY if they DO NOT have a business profile AND their profile_type is community_member/associate
   const resolvedIsCommunityMember =
     !hasBusiness &&
-    (onboardingData?.userType === "community_member" ||
-      communityProfile?.type === "community_member" ||
-      communityProfile?.type === "associate");
+    (onboardingData?.profile_type === "community_member" ||
+      onboardingData?.profile_type === "associate" ||
+      communityProfile?.profile_type === "community_member" ||
+      communityProfile?.profile_type === "associate");
 
   // If a user has a registered business, they are NEVER a community member.
   const isCommunityMember = hasBusiness

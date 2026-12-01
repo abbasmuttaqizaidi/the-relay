@@ -176,13 +176,13 @@ export const Route = createFileRoute("/my-relay")({
       if (!authData.hasChosenRole) {
         throw redirect({ to: "/get-started", replace: true });
       }
-      if (!authData.onboardingCompleted || (authData.userType === "business" && !authData.hasBusiness)) {
-        if (authData.userType === "business" && !authData.hasBusiness) {
+      if (!authData.onboardingCompleted || (authData.profile_type === "business" && !authData.hasBusiness)) {
+        if (authData.profile_type === "business" && !authData.hasBusiness) {
           throw redirect({ to: "/onboarding", replace: true });
         }
         throw redirect({ to: "/insights", replace: true });
       }
-      if (authData.userType === "community_member" || !authData.hasBusiness) {
+      if (authData.profile_type === "community_member" || authData.profile_type === "associate" || !authData.hasBusiness) {
         throw redirect({ to: "/insights", replace: true });
       }
     } catch (err) {
@@ -677,7 +677,7 @@ function MyRelayPage() {
     if (onboardingData && onboardingData.isAuthenticated && !onboardingData.hasBusiness) {
       if (!onboardingData.hasChosenRole) {
         navigate({ to: "/get-started", replace: true });
-      } else if (onboardingData.userType === "business") {
+      } else if (onboardingData.profile_type === "business") {
         toast.error("Please register your business profile first.", {
           id: "my-relay-onboarding-redirect",
         });

@@ -9,11 +9,11 @@
 export interface ResolveAuthTargetOptions {
   status?: {
     isAuthenticated?: boolean;
+    isPlatformUser?: boolean;
     hasChosenRole?: boolean;
     onboardingCompleted?: boolean;
     hasBusiness?: boolean;
     business?: any;
-    userType?: string | null;
     profile_type?: string | null;
   } | null;
   returnUrl?: string | null;
@@ -28,12 +28,11 @@ export function resolveAuthTarget({
     return "/login";
   }
 
-  // 2. Strict Standard Sign-Up Rule:
-  // If the user has not chosen their operating role yet, or profile_type / userType is null:
-  // They MUST strictly be routed to /get-started. No exceptions or returnUrl bypasses!
+  // 2. Strict Standard Sign-Up Rule (Phase 1 -> Phase 2 gate):
+  // If profile_type is null or hasChosenRole is false, user is Clerk-authenticated only
+  // and MUST strictly stop at /get-started. No exceptions or returnUrl bypasses!
   const role =
     status.profile_type ||
-    status.userType ||
     (status.hasBusiness || status.business ? "business" : null);
 
   if (!status.hasChosenRole || !role) {
@@ -62,8 +61,8 @@ export function resolveAuthTarget({
     return "/opportunities";
   }
 
-  // 6. Community contributor
-  if (role === "community_member" || role === "contributor") {
+  // 6. Community contributor / associate
+  if (role === "community_member" || role === "contributor" || role === "associate") {
     return "/insights";
   }
 

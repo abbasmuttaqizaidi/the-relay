@@ -32,9 +32,9 @@ export const createBusiness = createServerFn({ method: "POST" })
       twitter_url: data.twitter_url || undefined,
     });
 
-    // 4. Update user type to "business" in User table and clear user caches
+    // 4. Update user profile_type to "business" in User table and clear user caches
     const { UserService } = await import("../services/user.service");
-    await UserService.setUserType(user.id, "business");
+    await UserService.setProfileType(user.id, "business");
 
     const { serverCache } = await import("../lib/server-cache");
     if (user.clerk_user_id) {
@@ -49,7 +49,6 @@ export const createBusiness = createServerFn({ method: "POST" })
         const { updateClerkPublicMetadata } = await import("../lib/clerk-metadata.server");
         await updateClerkPublicMetadata(user.clerk_user_id, {
           role_selected: true,
-          account_type: "business",
           profile_type: "business",
           onboarding_completed: true,
         });

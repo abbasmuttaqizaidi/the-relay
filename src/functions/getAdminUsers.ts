@@ -32,7 +32,7 @@ export const getAdminUsers = createServerFn({ method: "GET" })
 
     const dbUsersMap = new Map(dbUsers.map((u) => [u.clerk_user_id, u]));
 
-    // 4. Auto-provision any Clerk users missing from the DB
+    // 4. Auto-provision any Clerk users missing from the DB as Phase-1 (profile_type: null)
     for (const clerkUser of clerkList.data) {
       if (!dbUsersMap.has(clerkUser.id)) {
         const email =
@@ -40,16 +40,27 @@ export const getAdminUsers = createServerFn({ method: "GET" })
             ?.emailAddress ||
           clerkUser.emailAddresses[0]?.emailAddress ||
           null;
+        const name =
+          `${clerkUser.firstName || ""} ${clerkUser.lastName || ""}`.trim() ||
+          clerkUser.username ||
+          null;
+        const avatarUrl = clerkUser.imageUrl || null;
 
         try {
           const newDbUser = await prisma.user.upsert({
             where: { clerk_user_id: clerkUser.id },
             update: {
               ...(email ? { email } : {}),
+              ...(name ? { name } : {}),
+              ...(avatarUrl ? { avatar_url: avatarUrl, avatar_type: "photo" } : {}),
             },
             create: {
               clerk_user_id: clerkUser.id,
               email,
+              name,
+              avatar_url: avatarUrl,
+              avatar_type: avatarUrl ? "photo" : "monogram",
+              profile_type: null,
               created_at: clerkUser.createdAt ? new Date(clerkUser.createdAt) : new Date(),
             },
             include: {
@@ -71,6 +82,8 @@ export const getAdminUsers = createServerFn({ method: "GET" })
       clerk_user_id: string;
       name: string;
       email: string;
+      profile_type: string | null;
+      is_platform_user: boolean;
       created_at: string;
       business: {
         id: string;
@@ -94,15 +107,18 @@ export const getAdminUsers = createServerFn({ method: "GET" })
         ? `${clerkUser.firstName || ""} ${clerkUser.lastName || ""}`.trim() ||
           clerkUser.username ||
           "No Name"
-        : "Unknown";
+        : dbUser.name || "Unknown";
 
       const business = dbUser.businesses[0] || null;
+      const effectiveProfileType = business ? "business" : dbUser.profile_type || null;
 
       users.push({
         id: dbUser.id,
         clerk_user_id: dbUser.clerk_user_id,
         name,
         email,
+        profile_type: effectiveProfileType,
+        is_platform_user: Boolean(effectiveProfileType),
         created_at: dbUser.created_at.toISOString(),
         business: business
           ? {
@@ -134,6 +150,8 @@ export const getAdminUsers = createServerFn({ method: "GET" })
           clerk_user_id: clerkUser.id,
           name,
           email,
+          profile_type: null,
+          is_platform_user: false,
           created_at: clerkUser.createdAt
             ? new Date(clerkUser.createdAt).toISOString()
             : new Date().toISOString(),

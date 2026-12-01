@@ -240,9 +240,10 @@ function AppLayout() {
   });
   const resolvedIsCommunityMember =
     !hasBusiness &&
-    (onboardingData?.userType === "community_member" ||
-      communityProfile?.type === "community_member" ||
-      communityProfile?.type === "associate");
+    (onboardingData?.profile_type === "community_member" ||
+      onboardingData?.profile_type === "associate" ||
+      communityProfile?.profile_type === "community_member" ||
+      communityProfile?.profile_type === "associate");
 
   const isAuthResolving = !isLoaded || (isSignedIn && (onboardingLoading || communityLoading));
   const cachedAccountMode = typeof window !== "undefined" ? localStorage.getItem("relay_account_mode") : null;
@@ -293,16 +294,13 @@ function AppLayout() {
     isSignedIn &&
       !onboardingLoading &&
       onboardingData?.isAuthenticated &&
-      (!onboardingData.hasChosenRole || !onboardingData.userType) &&
-      cachedAccountMode !== "business" &&
-      cachedAccountMode !== "community_member"
+      (!onboardingData.hasChosenRole || !onboardingData.profile_type)
   );
 
   useEffect(() => {
     if (isUnchosenRole) {
       const isAllowedRoute =
         location.pathname === "/get-started" ||
-        (location.pathname === "/onboarding" && (cachedAccountMode === "business" || onboardingData?.userType === "business")) ||
         location.pathname.startsWith("/auth") ||
         location.pathname.startsWith("/login") ||
         location.pathname.startsWith("/signup");
@@ -311,7 +309,7 @@ function AppLayout() {
         navigate({ to: "/get-started", replace: true });
       }
     }
-  }, [isUnchosenRole, cachedAccountMode, onboardingData, location.pathname, navigate]);
+  }, [isUnchosenRole, location.pathname, navigate]);
 
   if (isSigningOut) {
     return (
@@ -328,7 +326,6 @@ function AppLayout() {
   if (
     isUnchosenRole &&
     location.pathname !== "/get-started" &&
-    !(location.pathname === "/onboarding" && (cachedAccountMode === "business" || onboardingData?.userType === "business")) &&
     !location.pathname.startsWith("/auth") &&
     !location.pathname.startsWith("/login") &&
     !location.pathname.startsWith("/signup")

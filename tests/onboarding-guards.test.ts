@@ -84,7 +84,7 @@ describe("Onboarding Guards & Business Status Verification", () => {
       const status = {
         isAuthenticated: true,
         hasChosenRole: false,
-        userType: "business",
+        profile_type: null as string | null,
         hasBusiness: false,
         onboardingCompleted: false,
       };
@@ -93,7 +93,7 @@ describe("Onboarding Guards & Business Status Verification", () => {
         if (!s.hasChosenRole) {
           navigateMock({ to: "/get-started", replace: true });
         } else if (!s.onboardingCompleted) {
-          if (s.userType === "business" && !s.hasBusiness) {
+          if (s.profile_type === "business" && !s.hasBusiness) {
             navigateMock({ to: "/onboarding", replace: true });
           } else {
             navigateMock({ to: "/insights", replace: true });
@@ -112,7 +112,7 @@ describe("Onboarding Guards & Business Status Verification", () => {
       const status = {
         isAuthenticated: true,
         hasChosenRole: true,
-        userType: "business",
+        profile_type: "business",
         hasBusiness: false,
         onboardingCompleted: false,
       };
@@ -121,7 +121,7 @@ describe("Onboarding Guards & Business Status Verification", () => {
         if (!s.hasChosenRole) {
           navigateMock({ to: "/get-started", replace: true });
         } else if (!s.onboardingCompleted) {
-          if (s.userType === "business" && !s.hasBusiness) {
+          if (s.profile_type === "business" && !s.hasBusiness) {
             navigateMock({ to: "/onboarding", replace: true });
           } else {
             navigateMock({ to: "/insights", replace: true });
@@ -140,7 +140,7 @@ describe("Onboarding Guards & Business Status Verification", () => {
       const status = {
         isAuthenticated: true,
         hasChosenRole: true,
-        userType: "business",
+        profile_type: "business",
         hasBusiness: true,
         onboardingCompleted: true,
       };
@@ -149,7 +149,7 @@ describe("Onboarding Guards & Business Status Verification", () => {
         if (!s.hasChosenRole) {
           navigateMock({ to: "/get-started", replace: true });
         } else if (!s.onboardingCompleted) {
-          if (s.userType === "business" && !s.hasBusiness) {
+          if (s.profile_type === "business" && !s.hasBusiness) {
             navigateMock({ to: "/onboarding", replace: true });
           } else {
             navigateMock({ to: "/insights", replace: true });
@@ -168,7 +168,7 @@ describe("Onboarding Guards & Business Status Verification", () => {
       const status = {
         isAuthenticated: true,
         hasChosenRole: true,
-        userType: "community_member",
+        profile_type: "community_member",
         hasBusiness: false,
         onboardingCompleted: true,
       };
@@ -177,7 +177,7 @@ describe("Onboarding Guards & Business Status Verification", () => {
         if (!s.hasChosenRole) {
           navigateMock({ to: "/get-started", replace: true });
         } else if (!s.onboardingCompleted) {
-          if (s.userType === "business" && !s.hasBusiness) {
+          if (s.profile_type === "business" && !s.hasBusiness) {
             navigateMock({ to: "/onboarding", replace: true });
           } else {
             navigateMock({ to: "/insights", replace: true });
@@ -197,7 +197,7 @@ describe("Onboarding Guards & Business Status Verification", () => {
       const status = {
         isAuthenticated: true,
         hasChosenRole: true,
-        userType: "community_member",
+        profile_type: "community_member",
         hasBusiness: false,
         onboardingCompleted: true,
       };
@@ -206,8 +206,8 @@ describe("Onboarding Guards & Business Status Verification", () => {
         if (s.isAuthenticated) {
           if (!s.hasChosenRole) {
             navigateMock({ to: "/get-started", replace: true });
-          } else if (s.userType === "community_member" || !s.hasBusiness) {
-            if (s.userType === "business") {
+          } else if (s.profile_type === "community_member" || !s.hasBusiness) {
+            if (s.profile_type === "business") {
               navigateMock({ to: "/onboarding", replace: true });
             } else {
               toastInfoMock("The Opportunities Board is exclusively for Verified Businesses.");
@@ -228,7 +228,7 @@ describe("Onboarding Guards & Business Status Verification", () => {
       const status = {
         isAuthenticated: true,
         hasChosenRole: true,
-        userType: "community_member",
+        profile_type: "community_member",
         hasBusiness: false,
         onboardingCompleted: true,
       };
@@ -237,8 +237,8 @@ describe("Onboarding Guards & Business Status Verification", () => {
         if (s.isAuthenticated) {
           if (!s.hasChosenRole) {
             navigateMock({ to: "/get-started", replace: true });
-          } else if (s.userType === "community_member" || !s.hasBusiness) {
-            if (s.userType === "business") {
+          } else if (s.profile_type === "community_member" || !s.hasBusiness) {
+            if (s.profile_type === "business") {
               navigateMock({ to: "/onboarding", replace: true });
             } else {
               toastInfoMock("The Network Directory is exclusively for Verified Businesses.");
@@ -258,7 +258,7 @@ describe("Onboarding Guards & Business Status Verification", () => {
       const status = {
         isAuthenticated: true,
         hasChosenRole: true,
-        userType: "business",
+        profile_type: "business",
         hasBusiness: true,
         business: { id: "biz_1", company_name: "Acme Corp", status: "pending" },
         onboardingCompleted: true,
@@ -268,9 +268,9 @@ describe("Onboarding Guards & Business Status Verification", () => {
         if (s.isAuthenticated) {
           if (!s.hasChosenRole) {
             navigateMock({ to: "/get-started", replace: true });
-          } else if (s.userType === "community_member") {
+          } else if (s.profile_type === "community_member") {
             navigateMock({ to: "/insights", replace: true });
-          } else if (s.userType === "business" && !s.hasBusiness) {
+          } else if (s.profile_type === "business" && !s.hasBusiness) {
             navigateMock({ to: "/onboarding", replace: true });
           }
         }
@@ -281,9 +281,9 @@ describe("Onboarding Guards & Business Status Verification", () => {
     });
 
     it("verifies isCommunityMember is strictly false whenever user has a registered business", () => {
-      const evaluateIsCommunityMember = (hasBusiness: boolean, userType?: string, dbUserType?: string) => {
+      const evaluateIsCommunityMember = (hasBusiness: boolean, profileType?: string, dbProfileType?: string) => {
         if (hasBusiness) return false;
-        return userType === "community_member" || dbUserType === "community_member";
+        return profileType === "community_member" || dbProfileType === "community_member";
       };
 
       // Even if dbUser has legacy type community_member, hasBusiness=true must resolve to false!

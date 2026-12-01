@@ -38,7 +38,7 @@ describe("Role Selection, Metadata Cache & Redirect Guards", () => {
       primaryEmailAddressId: "e1",
       firstName: "Test",
       lastName: "User",
-      publicMetadata: { role_selected: true, account_type: "community_member", profile_type: "community_member" },
+      publicMetadata: { role_selected: true, profile_type: "community_member" },
       privateMetadata: { welcome_email_sent: true },
       unsafeMetadata: {},
     });
@@ -50,7 +50,7 @@ describe("Role Selection, Metadata Cache & Redirect Guards", () => {
     ]);
 
     expect(mockGetUser).toHaveBeenCalledTimes(1);
-    expect(a?.publicMetadata.account_type).toBe("community_member");
+    expect(a?.publicMetadata.profile_type).toBe("community_member");
     expect(b?.publicMetadata.profile_type).toBe("community_member");
     expect(c?.email).toBe("user@example.com");
 
@@ -68,7 +68,6 @@ describe("Role Selection, Metadata Cache & Redirect Guards", () => {
     mockUpdateUserMetadata.mockResolvedValueOnce({
       publicMetadata: {
         role_selected: true,
-        account_type: "community_member",
         profile_type: "community_member",
         onboarding_completed: false,
       },
@@ -76,7 +75,6 @@ describe("Role Selection, Metadata Cache & Redirect Guards", () => {
 
     await updateClerkPublicMetadata("user_test_2", {
       role_selected: true,
-      account_type: "community_member",
       profile_type: "community_member",
       onboarding_completed: false,
     });
@@ -88,7 +86,6 @@ describe("Role Selection, Metadata Cache & Redirect Guards", () => {
     const snapshot = await getClerkUserSnapshot("user_test_2");
     expect(snapshot).not.toBeNull();
     expect(snapshot?.publicMetadata.role_selected).toBe(true);
-    expect(snapshot?.publicMetadata.account_type).toBe("community_member");
     expect(snapshot?.publicMetadata.profile_type).toBe("community_member");
   });
 
@@ -99,26 +96,115 @@ describe("Role Selection, Metadata Cache & Redirect Guards", () => {
     mockUpdateUserMetadata
       .mockRejectedValueOnce(new Error("Temporary Clerk timeout"))
       .mockResolvedValueOnce({
-        publicMetadata: { role_selected: true, account_type: "business", profile_type: "business" },
+        publicMetadata: { role_selected: true, profile_type: "business" },
       });
 
     const merged = await updateClerkPublicMetadata("user_test_3", {
       role_selected: true,
-      account_type: "business",
       profile_type: "business",
     });
 
     expect(mockUpdateUserMetadata).toHaveBeenCalledTimes(2);
-    expect(merged.account_type).toBe("business");
+    expect(merged.profile_type).toBe("business");
 
     // Persistent failure must throw rather than silently swallowing
     mockUpdateUserMetadata.mockRejectedValue(new Error("Clerk unavailable"));
     await expect(
       updateClerkPublicMetadata("user_test_4", {
         role_selected: true,
-        account_type: "community_member",
         profile_type: "community_member",
       }),
     ).rejects.toThrow("Clerk unavailable");
+  });
+
+  it("enforces two-phase user state: profile_type null keeps hasChosenRole, onboardingCompleted, and isPlatformUser strictly false", async () => {
+    const { evaluateOnboardingPhaseState } = await import("../src/functions/checkOnboardingStatus");
+
+    // Phase 1 fresh Clerk user: profile_type is null even if stale role_selected or onboarding_completed flags exist
+    expect(
+      evaluateOnboardingPhaseState({
+        hasBusiness: false,
+        dbProfileType: null,
+        clerkPublicMeta: {
+          profile_type: null,
+          role_selected: true,
+          onboarding_completed: true,
+        },
+      }),
+    ).toEqual({
+      profile_type: null,
+      hasChosenRole: false,
+      onboardingCompleted: false,
+      isPlatformUser: false,
+    });
+
+    // Explicit null in Clerk overrides stale non-business DB profile_type
+    expect(
+      evaluateOnboardingPhaseState({
+        hasBusiness: false,
+        dbProfileType: "community_member",
+        clerkPublicMeta: { profile_type: null },
+      }),
+    ).toEqual({
+      profile_type: null,
+      hasChosenRole: false,
+      onboardingCompleted: false,
+      isPlatformUser: false,
+    });
+
+    // Phase 2 Business selected but onboarding incomplete
+    expect(
+      evaluateOnboardingPhaseState({
+        hasBusiness: false,
+        dbProfileType: "business",
+        clerkPublicMeta: { profile_type: "business", role_selected: true, onboarding_completed: false },
+      }),
+    ).toEqual({
+      profile_type: "business",
+      hasChosenRole: true,
+      onboardingCompleted: false,
+      isPlatformUser: true,
+    });
+
+    // Phase 2 Verified Business registered in DB
+    expect(
+      evaluateOnboardingPhaseState({
+        hasBusiness: true,
+        dbProfileType: "business",
+        clerkPublicMeta: { profile_type: "business", role_selected: true, onboarding_completed: true },
+      }),
+    ).toEqual({
+      profile_type: "business",
+      hasChosenRole: true,
+      onboardingCompleted: true,
+      isPlatformUser: true,
+    });
+
+    // Phase 2 Community Member before & after profile save
+    expect(
+      evaluateOnboardingPhaseState({
+        hasBusiness: false,
+        dbProfileType: "community_member",
+        clerkPublicMeta: { profile_type: "community_member", onboarding_completed: false },
+      }),
+    ).toEqual({
+      profile_type: "community_member",
+      hasChosenRole: true,
+      onboardingCompleted: false,
+      isPlatformUser: true,
+    });
+
+    expect(
+      evaluateOnboardingPhaseState({
+        hasBusiness: false,
+        dbProfileType: "community_member",
+        clerkPublicMeta: { profile_type: "community_member", onboarding_completed: true },
+      }),
+    ).toEqual({
+      profile_type: "community_member",
+      hasChosenRole: true,
+      onboardingCompleted: true,
+      isPlatformUser: true,
+    });
   });
 });

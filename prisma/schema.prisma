@@ -17,7 +17,7 @@ model User {
   id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   clerk_user_id    String   @unique
   email            String?
-  type             String   @default("business") // "business" | "community_member" | "associate"
+  profile_type     String?  // "business" | "community_member" | "associate" (null until Phase 2 role selection)
   name             String?
   handle           String?
   title            String?

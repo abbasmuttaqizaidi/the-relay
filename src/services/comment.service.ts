@@ -117,10 +117,10 @@ export class CommentService {
         if (context?.userId && !context?.isAdmin) {
           const dbUser = await prisma.user.findUnique({
             where: { id: context.userId },
-            select: { id: true, type: true },
+            select: { id: true, profile_type: true },
           });
           const isOwner = biz.owner_user_id === context.userId;
-          const isAssociate = dbUser?.type === "associate";
+          const isAssociate = dbUser?.profile_type === "associate";
           let isMember = false;
           if (!isOwner) {
             const memberRecord = await prisma.businessMember.findUnique({
