@@ -562,7 +562,7 @@ function OnboardingPage() {
     : "RELAY-ENT-QUEUED";
 
   return (
-    <div className="bg-white font-sans text-[#0b1c30] antialiased min-h-screen flex flex-col justify-between selection:bg-[#9d4300] selection:text-white">
+    <div className="bg-white font-sans text-[#0b1c30] antialiased min-h-[calc(100vh-4rem)] flex flex-col justify-between selection:bg-[#9d4300] selection:text-white">
       <main className="w-full pt-1 sm:pt-6 bg-white">
         <div className="flex flex-col w-full">
           <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 pt-1 pb-6 sm:py-6 flex flex-col gap-4 sm:gap-6">
@@ -579,8 +579,8 @@ function OnboardingPage() {
                   Manage your company details and verified enterprise credentials.
                 </p>
               </div>
-              <div className="hidden sm:flex items-center gap-2 sm:gap-3">
-                <Button asChild variant="outline" size="sm">
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
+                <Button asChild variant="outline" size="sm" className="h-9 sm:h-8 flex-1 sm:flex-initial">
                   <Link
                     id="btn-view-public-listing"
                     to="/network"
@@ -604,6 +604,7 @@ function OnboardingPage() {
                   size="sm"
                   onClick={() => handleSubmit()}
                   disabled={!isAckAccepted || loading}
+                  className="h-9 sm:h-8 flex-1 sm:flex-initial"
                 >
                   {loading && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />}
                   <span>
@@ -1400,7 +1401,7 @@ function OnboardingPage() {
                               title="Remove associate"
                               disabled={removeMutation.isPending}
                               onClick={() => removeMutation.mutate({ recordId: assoc.recordId })}
-                              className="shrink-0 w-7 h-7 rounded-md border border-slate-200 bg-white hover:bg-red-50 hover:border-red-200 flex items-center justify-center text-slate-400 hover:text-red-500 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                              className="shrink-0 w-9 h-9 sm:w-7 sm:h-7 rounded-md border border-slate-200 bg-white hover:bg-red-50 hover:border-red-200 flex items-center justify-center text-slate-400 hover:text-red-500 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                               {removeMutation.isPending ? (
                                 <Loader2 className="w-3 h-3 animate-spin" />

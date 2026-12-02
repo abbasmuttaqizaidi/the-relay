@@ -18,7 +18,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         type={type}
         ref={ref}
         className={cn(
-          "flex h-10 w-full rounded-[4px] border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs md:text-sm text-[#171F2C] placeholder-[#94A3B8] transition-colors outline-none",
+          "flex h-10 w-full rounded-[4px] border border-[#E2E8F0] bg-white px-3.5 py-2 text-base md:text-sm text-[#171F2C] placeholder-[#94A3B8] transition-colors outline-none",
           "hover:border-[#CBD5E1]",
           focusAccent === "black"
             ? "focus:border-[#000000] focus:ring-1 focus:ring-[#000000]/20"
@@ -51,7 +51,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
           ref={ref}
           value={value}
           className={cn(
-            "w-full h-10 pl-9 pr-8 text-xs md:text-sm bg-white text-[#171F2C] placeholder-[#94A3B8] rounded-[4px] border border-[#E2E8F0] outline-none transition-colors",
+            "w-full h-10 pl-9 pr-8 text-base md:text-sm bg-white text-[#171F2C] placeholder-[#94A3B8] rounded-[4px] border border-[#E2E8F0] outline-none transition-colors",
             "hover:border-[#CBD5E1]",
             focusAccent === "black"
               ? "focus:border-[#000000] focus:ring-1 focus:ring-[#000000]/20"
@@ -89,7 +89,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
       <textarea
         ref={ref}
         className={cn(
-          "w-full rounded-[4px] border border-[#E2E8F0] bg-white p-3.5 text-xs md:text-sm text-[#171F2C] placeholder-[#94A3B8] leading-relaxed transition-colors outline-none",
+          "w-full rounded-[4px] border border-[#E2E8F0] bg-white p-3.5 text-base md:text-sm text-[#171F2C] placeholder-[#94A3B8] leading-relaxed transition-colors outline-none",
           "hover:border-[#CBD5E1]",
           focusAccent === "black"
             ? "focus:border-[#000000] focus:ring-1 focus:ring-[#000000]/20"

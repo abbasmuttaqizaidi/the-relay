@@ -155,7 +155,7 @@ export function FloatingTurnDock({
   return (
     <div
       className={cn(
-        "fixed bottom-6 right-6 z-50 w-[420px] max-w-[calc(100vw-2rem)] select-none transition-all duration-300",
+        "fixed left-4 right-4 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:left-auto sm:bottom-6 sm:right-6 z-50 sm:w-[420px] sm:max-w-[calc(100vw-2rem)] select-none transition-all duration-300",
         className
       )}
       {...props}

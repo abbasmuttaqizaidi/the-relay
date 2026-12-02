@@ -722,7 +722,7 @@ export function InsightsIndexPage() {
                         : "Search articles..."
                     }
                     aria-label="Search insights"
-                    className="w-full h-10 pl-10 pr-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-full text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F172A] focus:bg-white transition-colors [&::-webkit-search-cancel-button]:hidden"
+                    className="w-full h-10 pl-10 pr-9 bg-[#F8FAFC] border border-[#E2E8F0] rounded-full text-base md:text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0F172A] focus:bg-white transition-colors [&::-webkit-search-cancel-button]:hidden"
                   />
                   {searchQuery && (
                     <button

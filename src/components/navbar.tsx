@@ -1,5 +1,5 @@
 import { Link, useMatchRoute, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useAuth, useUser, useClerk, SignInButton } from "@clerk/tanstack-react-start";
+import { useAuth } from "@clerk/tanstack-react-start";
 import { useEffect, useState, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -17,12 +17,9 @@ import {
   HelpCircle,
   ShieldCheck,
   Plus,
-  Settings,
-  LogOut,
   Building2,
   Lock,
   Sparkles,
-  User as UserIcon,
   X,
   Clock,
   CheckCircle2,
@@ -43,9 +40,7 @@ import { getMyAssociationStatus } from "@/functions/association";
 import { openBusinessAssociationModal } from "@/lib/association-modal-store";
 import { performSwitchToBusiness } from "@/lib/switch-profile-modal-store";
 import { SwitchProfileButton } from "@/components/profile/SwitchProfileButton";
-import { safeSignOut } from "@/lib/logout";
 import { getCompanyInitials } from "@/lib/utils";
-import { CompanyLogo } from "@/components/company-logo";
 import { PostTypeSelectionModal } from "@/components/post/PostTypeSelectionModal";
 import logoUrl from "../../assets/icons/white-transparent-horizontal.png";
 
@@ -55,8 +50,6 @@ interface NavbarProps {
 
 export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
   const { isSignedIn, isLoaded, userId } = useAuth();
-  const { user } = useUser();
-  const { signOut } = useClerk();
   const matchRoute = useMatchRoute();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -84,7 +77,6 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
 
   const isFullBleedAuthRoute =
     currentPath === "/get-started" ||
-    currentPath === "/onboarding" ||
     currentPath.startsWith("/signup") ||
     currentPath.startsWith("/login") ||
     currentPath.startsWith("/sign-up") ||
@@ -101,7 +93,6 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
 
   const business = onboardingData?.business || null;
   const hasBusiness = Boolean(business);
-  const isApproved = business?.status === "approved";
 
   // Only resolve community contributor profile separately if not already included in onboardingData
   const preloadedCommunityProfile = onboardingData?.communityProfile;
@@ -117,6 +108,7 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
         onboardingData?.isAuthenticated &&
         onboardingData?.hasChosenRole &&
         !hasBusiness &&
+        onboardingData?.profile_type !== "business" &&
         !isFullBleedAuthRoute &&
         preloadedCommunityProfile === undefined,
     ),
@@ -146,10 +138,16 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
     hasBusiness && onboardingData?.onboardingCompleted
   );
 
+  const isBusinessProfileAccount = Boolean(
+    isVerifiedBusinessOperator ||
+      onboardingData?.profile_type === "business" ||
+      (isAuthResolving && cachedAccountMode === "business"),
+  );
+
   const showSidebar = Boolean(
     isSignedIn &&
       !isAuthResolving &&
-      isVerifiedBusinessOperator &&
+      isBusinessProfileAccount &&
       !isCommunityMember &&
       !isFullBleedAuthRoute
   );
@@ -869,82 +867,6 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
           </nav>
         )}
       </div>
-
-      {/* Bottom Profile Footer Strip */}
-      {(() => {
-        const hasBusiness = Boolean(business);
-        const footerDisplayName = hasBusiness
-          ? business?.company_name || "Your Business"
-          : communityProfile?.name || user?.fullName || "Community Contributor";
-        const footerBadge = hasBusiness
-          ? isApproved
-            ? "Verified Member"
-            : "Profile Pending"
-          : "Community Member";
-        const footerSettingsTo = hasBusiness ? "/onboarding" : "/profile";
-
-        return (
-          <div className="p-3 bg-white border-t border-slate-200/80">
-            <div className="p-2 rounded-lg bg-slate-50 border border-slate-200/60 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                {hasBusiness ? (
-                  <CompanyLogo
-                    src={business?.logo_url}
-                    name={footerDisplayName}
-                    className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
-                    fallbackClassName="w-8 h-8 rounded-full bg-slate-950 text-white font-bold text-xs flex items-center justify-center shrink-0"
-                    textClassName="font-mono text-xs font-bold"
-                  />
-                ) : (
-                  <div className="w-8 h-8 rounded-full bg-slate-950 text-white font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden border border-slate-200">
-                    {user?.imageUrl || communityProfile?.avatar_url ? (
-                      <img
-                        src={(user?.imageUrl || communityProfile?.avatar_url) || undefined}
-                        alt={footerDisplayName}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <UserIcon className="w-4 h-4 text-white" />
-                    )}
-                  </div>
-                )}
-                <div className="flex flex-col min-w-0">
-                  <span className="font-semibold text-xs text-slate-900 truncate">
-                    {footerDisplayName}
-                  </span>
-                  <span className={`font-mono text-[9px] uppercase tracking-wider flex items-center gap-1 font-bold ${
-                    hasBusiness ? "text-emerald-700" : "text-[#505f76]"
-                  }`}>
-                    <span className={`w-1.5 h-1.5 rounded-full inline-block ${
-                      hasBusiness ? "bg-emerald-500" : "bg-[#010611]"
-                    }`} />
-                    {footerBadge}
-                  </span>
-                </div>
-              </div>
-              <div className="flex items-center gap-1">
-                {!hasBusiness && <SwitchProfileButton size="sm" />}
-                <Link
-                  to={footerSettingsTo}
-                  onClick={() => setMobileMenuOpen(false)}
-                  title={hasBusiness ? "Entity Settings" : "Contributor Profile"}
-                  className="p-1.5 text-slate-500 hover:text-slate-900 rounded-md hover:bg-slate-200/70 transition-colors"
-                >
-                  <Settings className="w-4 h-4" />
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => safeSignOut(signOut)}
-                  title="Sign Out"
-                  className="p-1.5 text-slate-500 hover:text-red-600 rounded-md hover:bg-slate-200/70 transition-colors cursor-pointer"
-                >
-                  <LogOut className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
     </div>
   );
 
@@ -952,15 +874,6 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
   // COMMUNITY MEMBER NAVIGATION (Desktop Top Bar + Mobile Top-Right Hamburger)
   // ═══════════════════════════════════════════════════════════════════════════
   if (isCommunityMember) {
-    const memberDisplayName = communityProfile?.name || user?.fullName || "Community Contributor";
-    const memberInitial = (
-      memberDisplayName
-        .trim()
-        .split(/\s+/)[0]
-        ?.charAt(0)
-        .toUpperCase() || "U"
-    );
-
     return (
       <header className="fixed top-0 left-0 right-0 h-16 bg-white/95 backdrop-blur-md shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 border-b border-slate-200/80 px-4 sm:px-6">
         <div className="max-w-7xl mx-auto h-full flex items-center justify-between gap-4">
@@ -1241,45 +1154,6 @@ export function Navbar({ incomingCount: propCount = 0 }: NavbarProps) {
                           )}
                         </>
                       )}
-                    </div>
-                  </div>
-
-                  {/* Drawer Profile Footer */}
-                  <div className="p-3 bg-white border-t border-slate-200/80">
-                    <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200/60 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-full bg-[#010611] text-white font-mono font-bold text-xs flex items-center justify-center shrink-0">
-                          {memberInitial}
-                        </div>
-                        <div className="flex flex-col min-w-0">
-                          <span className="font-semibold text-xs text-slate-900 truncate">
-                            {memberDisplayName}
-                          </span>
-                          <span className="font-mono text-[9px] uppercase tracking-wider text-slate-500 flex items-center gap-1 font-bold">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#010611] inline-block" />
-                            Community Member
-                          </span>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <SwitchProfileButton size="sm" />
-                        <Link
-                          to="/profile"
-                          onClick={() => setMobileMenuOpen(false)}
-                          title="Contributor Profile"
-                          className="p-1.5 text-slate-500 hover:text-slate-900 rounded-md hover:bg-slate-200/70 transition-colors"
-                        >
-                          <Settings className="w-4 h-4" />
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => safeSignOut(signOut)}
-                          title="Sign Out"
-                          className="p-1.5 text-slate-500 hover:text-red-600 rounded-md hover:bg-slate-200/70 transition-colors cursor-pointer"
-                        >
-                          <LogOut className="w-4 h-4" />
-                        </button>
-                      </div>
                     </div>
                   </div>
                 </SheetContent>

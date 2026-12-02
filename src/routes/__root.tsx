@@ -198,7 +198,6 @@ function AppLayout() {
 
   const isFullBleedAuthRoute =
     location.pathname === "/get-started" ||
-    location.pathname === "/onboarding" ||
     location.pathname.startsWith("/signup") ||
     location.pathname.startsWith("/login") ||
     location.pathname.startsWith("/sign-up") ||
@@ -235,6 +234,7 @@ function AppLayout() {
         onboardingData?.isAuthenticated &&
         onboardingData?.hasChosenRole &&
         !hasBusiness &&
+        onboardingData?.profile_type !== "business" &&
         !isFullBleedAuthRoute &&
         preloadedCommunityProfile === undefined,
     ),
@@ -261,10 +261,16 @@ function AppLayout() {
     hasBusiness && onboardingData?.onboardingCompleted
   );
 
+  const isBusinessProfileAccount = Boolean(
+    isVerifiedBusinessOperator ||
+      onboardingData?.profile_type === "business" ||
+      (isAuthResolving && cachedAccountMode === "business"),
+  );
+
   const showSidebar = Boolean(
     isSignedIn &&
       !isAuthResolving &&
-      isVerifiedBusinessOperator &&
+      isBusinessProfileAccount &&
       !isCommunityMember &&
       !isFullBleedAuthRoute
   );
@@ -375,26 +381,31 @@ function AppLayout() {
     );
   }
 
+  const isRootAuthRedirecting =
+    location.pathname === "/" && Boolean(isSignedIn) && !isSigningOut;
+
   return (
     <div className="min-h-screen bg-[#F7F9FB] flex flex-col">
-      <Navbar />
+      {!isRootAuthRedirecting && <Navbar />}
       <main
         className={
-          showSidebar
-            ? "pt-16 md:pl-60 flex-1 flex flex-col w-full"
-            : isSignedIn
-              ? "pt-16 flex-1 flex flex-col w-full"
-              : "flex-1 flex flex-col w-full"
+          isRootAuthRedirecting
+            ? "flex-1 flex flex-col w-full"
+            : showSidebar
+              ? "pt-16 md:pl-60 flex-1 flex flex-col w-full"
+              : isSignedIn
+                ? "pt-16 flex-1 flex flex-col w-full"
+                : "flex-1 flex flex-col w-full"
         }
       >
-        {isSignedIn && !isFullBleedAuthRoute && <CommunityMemberBanner />}
-        {isSignedIn && !isFullBleedAuthRoute && <GlobalAssociationBanner />}
+        {isSignedIn && !isFullBleedAuthRoute && !isRootAuthRedirecting && <CommunityMemberBanner />}
+        {isSignedIn && !isFullBleedAuthRoute && !isRootAuthRedirecting && <GlobalAssociationBanner />}
         <Outlet />
       </main>
-      {isSignedIn && !isFullBleedAuthRoute && <BusinessAssociationModal />}
-      {isSignedIn && !isFullBleedAuthRoute && <SwitchProfileModal />}
-      {isSignedIn && !isFullBleedAuthRoute && <GlobalTurnDock />}
-      {isSignedIn && !isFullBleedAuthRoute && <GlobalExchangeActivityModal />}
+      {isSignedIn && !isFullBleedAuthRoute && !isRootAuthRedirecting && <BusinessAssociationModal />}
+      {isSignedIn && !isFullBleedAuthRoute && !isRootAuthRedirecting && <SwitchProfileModal />}
+      {isSignedIn && !isFullBleedAuthRoute && !isRootAuthRedirecting && <GlobalTurnDock />}
+      {isSignedIn && !isFullBleedAuthRoute && !isRootAuthRedirecting && <GlobalExchangeActivityModal />}
       {!isSignedIn && <RelayGoogleOneTap />}
       <ExecutiveToastContainer />
       <Toaster position="bottom-right" visibleToasts={1} />

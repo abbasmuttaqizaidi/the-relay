@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useState } from "react";
 import { Modal, Button, Checkbox } from "@/design-system";
-import { ShieldCheck, Lock, FileText, Scale } from "lucide-react";
+import { ShieldCheck, Scale, Loader2 } from "lucide-react";
 import { acceptLegalAcknowledgement } from "@/functions/acceptLegalAcknowledgement";
 
 export interface LegalAcknowledgementModalProps {
@@ -20,6 +20,7 @@ export function LegalAcknowledgementModal({
   const [agreedPrivacy, setAgreedPrivacy] = useState(false);
   const [agreedSharing, setAgreedSharing] = useState(false);
   const [marketingConsent, setMarketingConsent] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const allRequiredChecked = agreedRep && agreedTerms && agreedPrivacy && agreedSharing;
 
@@ -31,40 +32,49 @@ export function LegalAcknowledgementModal({
   };
 
   const handleAgreeAndContinue = async () => {
-    if (!allRequiredChecked) return;
+    if (!allRequiredChecked || isSubmitting) return;
+    setIsSubmitting(true);
     try {
-      localStorage.setItem(
-        "relay.legal_ack_accepted.v1",
-        JSON.stringify({
-          acceptedAt: new Date().toISOString(),
-          version: "1.0.0",
-          acceptanceTypes: [
-            "BUSINESS_AUTHORITY",
-            "BUSINESS_INFORMATION_ACCURACY",
-            "TERMS_OF_SERVICE",
-            "PRIVACY_POLICY_ACKNOWLEDGEMENT",
-            "OPPORTUNITY_SHARING_ACKNOWLEDGEMENT",
-            ...(marketingConsent ? ["MARKETING_EMAIL_CONSENT"] : []),
-          ],
-          marketingConsent,
-        })
-      );
-    } catch (_) {}
+      try {
+        localStorage.setItem(
+          "relay.legal_ack_accepted.v1",
+          JSON.stringify({
+            acceptedAt: new Date().toISOString(),
+            version: "1.0.0",
+            acceptanceTypes: [
+              "BUSINESS_AUTHORITY",
+              "BUSINESS_INFORMATION_ACCURACY",
+              "TERMS_OF_SERVICE",
+              "PRIVACY_POLICY_ACKNOWLEDGEMENT",
+              "OPPORTUNITY_SHARING_ACKNOWLEDGEMENT",
+              ...(marketingConsent ? ["MARKETING_EMAIL_CONSENT"] : []),
+            ],
+            marketingConsent,
+          })
+        );
+      } catch (_) {}
 
-    try {
-      await acceptLegalAcknowledgement({ data: { marketingConsent } });
-    } catch (err) {
-      console.error("[LegalAcknowledgement] Server sync error:", err);
+      try {
+        await acceptLegalAcknowledgement({ data: { marketingConsent } });
+      } catch (err) {
+        console.error("[LegalAcknowledgement] Server sync error:", err);
+      }
+
+      onAgree();
+      onOpenChange(false);
+    } finally {
+      setIsSubmitting(false);
     }
-
-    onAgree();
-    onOpenChange(false);
   };
 
   return (
     <Modal
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(nextOpen) => {
+        if (!isSubmitting) {
+          onOpenChange(nextOpen);
+        }
+      }}
       title={
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-[#9d4300]" />
@@ -82,7 +92,7 @@ export function LegalAcknowledgementModal({
         </>
       }
       maxWidth="max-w-[620px]"
-      className="h-[84dvh] min-h-[520px] sm:h-auto sm:min-h-0 sm:max-h-[85vh]"
+      className="h-auto min-h-0 max-h-[88dvh] sm:max-h-[85vh]"
       footer={
         <div className="w-full flex items-center justify-between gap-3">
           <div className="text-[11px] text-slate-500 font-sans hidden sm:block">
@@ -96,11 +106,12 @@ export function LegalAcknowledgementModal({
             type="button"
             variant="monochrome"
             size="sm"
-            disabled={!allRequiredChecked}
+            disabled={!allRequiredChecked || isSubmitting}
             onClick={handleAgreeAndContinue}
-            className="w-full sm:w-auto px-5 font-semibold text-xs h-8.5"
+            className="w-full sm:w-auto px-5 font-semibold text-xs h-10 sm:h-8.5 gap-1.5"
           >
-            I Agree &amp; Continue
+            {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            <span>{isSubmitting ? "Confirming..." : "I Agree & Continue"}</span>
           </Button>
         </div>
       }

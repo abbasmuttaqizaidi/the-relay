@@ -2,6 +2,7 @@ import { createStart, createMiddleware } from "@tanstack/react-start";
 import { clerkMiddleware } from "@clerk/tanstack-react-start/server";
 import { renderErrorPage } from "./lib/error-page";
 import { isPublicSeoRoute } from "./lib/public-routes";
+import { hasActiveClerkSessionCookie } from "./lib/clerk-cookie";
 import { record } from "./lib/error-capture";
 
 const rawClerkMiddleware = clerkMiddleware();
@@ -34,8 +35,7 @@ const authBoundaryMiddleware = createMiddleware().server(async ({ request, next 
   const isPublic = isPublicSeoRoute(pathname);
 
   const cookieHeader = request.headers.get("cookie") || "";
-  const hasClerkCookie =
-    cookieHeader.includes("__session") || cookieHeader.includes("__client_uat");
+  const hasClerkCookie = hasActiveClerkSessionCookie(cookieHeader);
 
   // Public SEO route without session cookie -> serve immediately without Clerk handshake
   if (isPublic && !hasClerkCookie) {

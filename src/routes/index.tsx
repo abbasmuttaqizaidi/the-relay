@@ -1,7 +1,15 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, redirect, isRedirect } from "@tanstack/react-router";
 import { useAuth } from "@clerk/tanstack-react-start";
 import { useQueryClient } from "@tanstack/react-query";
-import { fetchOnboardingStatusForQuery, primeOnboardingStatus, SessionSyncPendingError } from "@/lib/onboarding-query";
+import {
+  fetchOnboardingStatusForQuery,
+  primeOnboardingStatus,
+  resolveOnboardingStatusForRoute,
+  SessionSyncPendingError,
+} from "@/lib/onboarding-query";
+import { resolveRootEntryRedirect } from "@/functions/resolveRootEntryRedirect";
+import { hasActiveClerkClientSession } from "@/lib/clerk-cookie";
+import { isSigningOutActive } from "@/lib/logout";
 import { resolveAuthTarget } from "@/lib/auth-resolver";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -51,6 +59,56 @@ import {
 } from "@/lib/seo";
 
 export const Route = createFileRoute("/")({
+  beforeLoad: async ({ context }) => {
+    try {
+      if (typeof window === "undefined") {
+        // SSR path: returns immediately in <1ms with zero Clerk/DB calls when no session cookie exists.
+        const entry = await resolveRootEntryRedirect();
+        if (entry?.shouldRedirect && entry.target) {
+          if (entry.status?.isAuthenticated && context?.queryClient) {
+            primeOnboardingStatus(context.queryClient, entry.status);
+          }
+          const [path, hash] = entry.target.split("#");
+          throw redirect({
+            to: path as any,
+            hash: hash ? `#${hash}` : undefined,
+            replace: true,
+          });
+        }
+        return;
+      }
+
+      // Client SPA path: zero network calls for public visitors; instant redirect for signed-in users.
+      if (!hasActiveClerkClientSession()) {
+        return;
+      }
+
+      const status = await resolveOnboardingStatusForRoute(context?.queryClient);
+      if (!status?.isAuthenticated) {
+        return;
+      }
+
+      let returnUrl: string | null = null;
+      try {
+        returnUrl = sessionStorage.getItem("relay_auth_return_url");
+        if (returnUrl) sessionStorage.removeItem("relay_auth_return_url");
+      } catch (_) {}
+
+      const target = resolveAuthTarget({ status, returnUrl });
+      if (target !== "/") {
+        const [path, hash] = target.split("#");
+        throw redirect({
+          to: path as any,
+          hash: hash ? `#${hash}` : undefined,
+          replace: true,
+        });
+      }
+    } catch (err) {
+      if (isRedirect(err)) {
+        throw err;
+      }
+    }
+  },
   head: () =>
     createSeoMeta({
       title: "The Relay B2B — Opportunity Platform & Referral Exchange",
@@ -1032,6 +1090,11 @@ export function LandingPage() {
       mockup: exchangeSteps[3].mockup,
     },
   ];
+
+  // Avoid keeping the public landing page visible if an authenticated user hits "/" before client redirect finishes
+  if (isLoaded && isSignedIn && !isSigningOutActive()) {
+    return <div className="min-h-screen bg-[#F8FAFC] w-full" />;
+  }
 
   return (
     <div className="bg-white text-slate-800 font-sans selection:bg-slate-200 selection:text-slate-900 min-h-screen flex flex-col overflow-x-hidden w-full max-w-full">

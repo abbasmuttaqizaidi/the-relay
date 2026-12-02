@@ -625,92 +625,147 @@ export function DashboardCommandCenterPage() {
             </Link>
           </div>
 
-          <div className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden shadow-xs">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-[#E2E8F0] text-slate-400 uppercase text-[10px] font-mono tracking-wider">
-                    <th className="py-3 px-4 font-semibold">Deal Reference</th>
-                    <th className="py-3 px-4 font-semibold">Opportunity &amp; Partner</th>
-                    <th className="py-3 px-4 font-semibold">Commercial Term</th>
-                    <th className="py-3 px-4 font-semibold">4-Stage Progress</th>
-                    <th className="py-3 px-4 font-semibold text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0]">
-                  {activeExchanges.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="py-10 text-center">
-                        <div className="flex flex-col items-center justify-center gap-2 text-slate-400">
-                          <CheckCircle2 className="w-7 h-7 text-slate-300" />
-                          <span className="font-semibold text-xs text-slate-700">No active bilateral exchanges</span>
-                          <span className="text-[11px] text-slate-400 max-w-sm">
-                            Initiate or accept opportunity handshakes to advance deals across Stages 1–4.
-                          </span>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    activeExchanges.map((d: any) => {
-                      const title = d.opportunity?.title || "Strategic Opportunity Mandate";
-                      const partner =
-                        d.direction === "outbound"
-                          ? (d.opportunity?.business?.company_name || d.opportunity?.company || "Opportunity Owner")
-                          : (d.requesting_business?.company_name || d.workflow?.partnerName || d.opportunity?.company || "Enterprise Partner");
-                      const refCode = formatExchangeCode(d.opportunity?.opportunity_number || d.opportunity_id, d.id);
-                      const oppCode = formatOpportunityCode(d.opportunity?.opportunity_number || d.opportunity_id);
-                      
-                      // Check stage and completion using common authoritative function
-                      const isCompleted = isExchangeCompleted(d);
-                      const stageDetails = getExchangeStageDetails(d);
-                      const stageNum = isCompleted ? 4 : (d.workflow?.stageNum ?? stageDetails.stageNum);
-                      const term = d.proposed_terms || d.opportunity?.deal_size_formatted || "Reciprocal Split";
+          {(() => {
+            const exchangeRows = activeExchanges.map((d: any) => {
+              const title = d.opportunity?.title || "Strategic Opportunity Mandate";
+              const partner =
+                d.direction === "outbound"
+                  ? (d.opportunity?.business?.company_name || d.opportunity?.company || "Opportunity Owner")
+                  : (d.requesting_business?.company_name || d.workflow?.partnerName || d.opportunity?.company || "Enterprise Partner");
+              const refCode = formatExchangeCode(d.opportunity?.opportunity_number || d.opportunity_id, d.id);
+              const oppCode = formatOpportunityCode(d.opportunity?.opportunity_number || d.opportunity_id);
+              const isCompleted = isExchangeCompleted(d);
+              const stageDetails = getExchangeStageDetails(d);
+              const stageNum = isCompleted ? 4 : (d.workflow?.stageNum ?? stageDetails.stageNum);
+              const term = d.proposed_terms || d.opportunity?.deal_size_formatted || "Reciprocal Split";
+              return { d, title, partner, refCode, oppCode, isCompleted, stageDetails, stageNum, term };
+            });
 
-                      return (
-                        <tr key={d.id} className="hover:bg-slate-50/70 transition">
-                          <td className="py-3.5 px-4 font-mono font-bold text-slate-800">
-                            <span className="text-[11px] block">{refCode}</span>
-                            <span className="text-[9px] text-slate-400 font-normal block font-mono">{oppCode}</span>
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <span className="font-bold text-[#171F2C] block">{title}</span>
-                            <span className="text-slate-400 text-[11px] flex items-center gap-1">
-                              <span>{partner}</span>
+            return (
+              <div className="bg-white border border-[#E2E8F0] rounded-xl overflow-hidden shadow-xs">
+                {/* Mobile Stacked Cards (< md) */}
+                <div className="block md:hidden divide-y divide-[#E2E8F0]">
+                  {exchangeRows.length === 0 ? (
+                    <div className="py-10 px-4 text-center flex flex-col items-center justify-center gap-2 text-slate-400">
+                      <CheckCircle2 className="w-7 h-7 text-slate-300" />
+                      <span className="font-semibold text-xs text-slate-700">No active bilateral exchanges</span>
+                      <span className="text-[11px] text-slate-400 max-w-sm">
+                        Initiate or accept opportunity handshakes to advance deals across Stages 1–4.
+                      </span>
+                    </div>
+                  ) : (
+                    exchangeRows.map(({ d, title, partner, refCode, oppCode, isCompleted, stageDetails, stageNum, term }) => (
+                      <div key={d.id} className="p-4 space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="text-[11px] font-mono font-bold text-slate-800">{refCode}</span>
+                            <span className="text-[10px] text-slate-400 font-mono ml-2">{oppCode}</span>
+                            <h3 className="font-bold text-sm text-[#171F2C] mt-1 leading-snug">{title}</h3>
+                            <span className="text-slate-500 text-xs flex items-center gap-1 mt-0.5">
+                              <span className="truncate">{partner}</span>
                               <VerifiedBadge size={12} />
                             </span>
-                          </td>
-                          <td className="py-3.5 px-4 font-mono font-bold text-slate-900">
+                          </div>
+                          <span className="text-[11px] font-mono font-bold text-slate-900 bg-slate-50 border border-slate-200 px-2 py-1 rounded shrink-0">
                             {term}
-                          </td>
-                          <td className="py-3.5 px-4 min-w-[170px]">
-                            <div className="space-y-1">
-                              <MiniStageBarStepper stage={stageNum} />
-                              <span className={cn(
-                                "text-[9.5px] font-mono block",
-                                isCompleted ? "text-emerald-700 font-bold" : "text-slate-500 font-medium"
-                              )}>
-                                {isCompleted ? "✓ Handshake Sealed" : stageDetails.stageLabel}
+                          </span>
+                        </div>
+
+                        <div className="space-y-1.5 bg-slate-50/70 p-2.5 rounded-lg border border-slate-100">
+                          <MiniStageBarStepper stage={stageNum} />
+                          <span className={cn(
+                            "text-[10px] font-mono block",
+                            isCompleted ? "text-emerald-700 font-bold" : "text-slate-600 font-medium"
+                          )}>
+                            {isCompleted ? "✓ Handshake Sealed" : stageDetails.stageLabel}
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setSelectedSheetDeal(d)}
+                          className="w-full h-10 bg-[#0F172A] hover:bg-black text-white font-semibold rounded-md text-xs transition cursor-pointer inline-flex items-center justify-center gap-1.5"
+                        >
+                          <span>Open Details</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {/* Desktop Table (md+) */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-[#E2E8F0] text-slate-400 uppercase text-[10px] font-mono tracking-wider">
+                        <th className="py-3 px-4 font-semibold">Deal Reference</th>
+                        <th className="py-3 px-4 font-semibold">Opportunity &amp; Partner</th>
+                        <th className="py-3 px-4 font-semibold">Commercial Term</th>
+                        <th className="py-3 px-4 font-semibold">4-Stage Progress</th>
+                        <th className="py-3 px-4 font-semibold text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E2E8F0]">
+                      {exchangeRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="py-10 text-center">
+                            <div className="flex flex-col items-center justify-center gap-2 text-slate-400">
+                              <CheckCircle2 className="w-7 h-7 text-slate-300" />
+                              <span className="font-semibold text-xs text-slate-700">No active bilateral exchanges</span>
+                              <span className="text-[11px] text-slate-400 max-w-sm">
+                                Initiate or accept opportunity handshakes to advance deals across Stages 1–4.
                               </span>
                             </div>
                           </td>
-                          <td className="py-3.5 px-4 text-right">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedSheetDeal(d)}
-                              className="px-3 py-1.5 bg-[#0F172A] hover:bg-black text-white font-semibold rounded text-xs transition cursor-pointer inline-flex items-center gap-1"
-                            >
-                              <span>Open Details</span>
-                              <ArrowRight className="w-3 h-3" />
-                            </button>
-                          </td>
                         </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                      ) : (
+                        exchangeRows.map(({ d, title, partner, refCode, oppCode, isCompleted, stageDetails, stageNum, term }) => (
+                          <tr key={d.id} className="hover:bg-slate-50/70 transition">
+                            <td className="py-3.5 px-4 font-mono font-bold text-slate-800">
+                              <span className="text-[11px] block">{refCode}</span>
+                              <span className="text-[9px] text-slate-400 font-normal block font-mono">{oppCode}</span>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <span className="font-bold text-[#171F2C] block">{title}</span>
+                              <span className="text-slate-400 text-[11px] flex items-center gap-1">
+                                <span>{partner}</span>
+                                <VerifiedBadge size={12} />
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 font-mono font-bold text-slate-900">
+                              {term}
+                            </td>
+                            <td className="py-3.5 px-4 min-w-[170px]">
+                              <div className="space-y-1">
+                                <MiniStageBarStepper stage={stageNum} />
+                                <span className={cn(
+                                  "text-[9.5px] font-mono block",
+                                  isCompleted ? "text-emerald-700 font-bold" : "text-slate-500 font-medium"
+                                )}>
+                                  {isCompleted ? "✓ Handshake Sealed" : stageDetails.stageLabel}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-4 text-right">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedSheetDeal(d)}
+                                className="px-3 py-1.5 bg-[#0F172A] hover:bg-black text-white font-semibold rounded text-xs transition cursor-pointer inline-flex items-center gap-1"
+                              >
+                                <span>Open Details</span>
+                                <ArrowRight className="w-3 h-3" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
         </section>
 
         {/* ═════════════════════════════════════════════════════════════════

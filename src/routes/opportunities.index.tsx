@@ -77,6 +77,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useInterestStore } from "@/lib/interest-store";
+import { hasActiveClerkClientSession } from "@/lib/clerk-cookie";
 
 import {
   Button,
@@ -849,7 +850,7 @@ export function OpportunitiesPage() {
   }, [sortedOpps, currentPage, isSignedIn]);
 
   if (
-    !isLoaded ||
+    (!isLoaded && hasActiveClerkClientSession()) ||
     (isSignedIn &&
       (!onboardingData ||
         !onboardingData.hasChosenRole ||
