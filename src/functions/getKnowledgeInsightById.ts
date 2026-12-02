@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeaders } from "@tanstack/react-start/server";
+import { getRequestHeaders, setResponseHeader } from "@tanstack/react-start/server";
 import { KnowledgeService } from "../services/knowledge.service";
 import { getAuthenticatedUser } from "../lib/auth.server";
 import { BusinessService } from "../services/business.service";
@@ -48,6 +48,15 @@ export const getKnowledgeInsightById = createServerFn({ method: "GET" })
         throw new Error("Knowledge insight not found");
       }
     }
+
+    try {
+      setResponseHeader(
+        "Cache-Control",
+        insight.status === "published"
+          ? "public, max-age=0, s-maxage=300, stale-while-revalidate=900"
+          : "private, no-store",
+      );
+    } catch (_) {}
 
     return insight;
   });

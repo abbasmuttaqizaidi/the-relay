@@ -42,8 +42,11 @@ export const Route = createFileRoute("/profile")({
       if (!authData.hasChosenRole || !authData.profile_type) {
         throw redirect({ to: "/get-started", replace: true });
       }
-      if (authData.profile_type === "business" && !authData.hasBusiness) {
-        throw redirect({ to: "/onboarding", replace: true });
+      if (authData.profile_type === "business") {
+        throw redirect({
+          to: authData.hasBusiness ? "/business-profile" : "/onboarding",
+          replace: true,
+        });
       }
     } catch (err) {
       if (isRedirect(err)) {
@@ -129,8 +132,11 @@ function SimpleCommunityMemberProfilePage() {
     if (onboardingData && onboardingData.isAuthenticated) {
       if (!onboardingData.hasChosenRole || !onboardingData.profile_type) {
         navigate({ to: "/get-started", replace: true });
-      } else if (onboardingData.profile_type === "business" && !onboardingData.hasBusiness) {
-        navigate({ to: "/onboarding", replace: true });
+      } else if (onboardingData.profile_type === "business") {
+        navigate({
+          to: onboardingData.hasBusiness ? "/business-profile" : "/onboarding",
+          replace: true,
+        });
       }
     }
   }, [onboardingData, navigate]);

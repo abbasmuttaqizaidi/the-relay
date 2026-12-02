@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import React, { useState, useEffect } from "react";
 import { getAdminUsers } from "../functions/getAdminUsers";
 import { deleteUserFromAdmin } from "../functions/deleteUserFromAdmin";
+import { reverseUserToCommunityFromAdmin } from "../functions/reverseUserToCommunityFromAdmin";
 import { updateBusinessStatus } from "../functions/updateBusinessStatus";
 import { getAdminOpportunities } from "../functions/getAdminOpportunities";
 import { deleteOpportunityFromAdmin } from "../functions/deleteOpportunityFromAdmin";
@@ -47,6 +48,7 @@ import {
   Eye,
   TrendingUp,
   Calendar,
+  RotateCcw,
 } from "lucide-react";
 import { AdminIncreaseViewsDialog, type AdminIncreaseViewsTarget } from "@/components/admin/AdminIncreaseViewsDialog";
 import { AdminEditPostTimeDialog, type AdminEditPostTimeTarget } from "@/components/admin/AdminEditPostTimeDialog";
@@ -363,6 +365,7 @@ function AdminDashboard() {
   const [searchQuery, setSearchQuery] = useState("");
   const [oppsSearchQuery, setOppsSearchQuery] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [reversingUserId, setReversingUserId] = useState<string | null>(null);
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
   const [updatingPromotionId, setUpdatingPromotionId] = useState<string | null>(null);
   const [deletingOppId, setDeletingOppId] = useState<string | null>(null);
@@ -592,6 +595,47 @@ function AdminDashboard() {
       toast.error(err?.message || "Failed to delete user.");
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleReverseToCommunity = async (user: AdminUser) => {
+    const confirmMessage = user.business
+      ? `Reverse ${user.name} (${user.business.company_name}) back to Community Member? This removes their registered business profile and company listings while keeping their user account and community contributor comments intact.`
+      : `Reverse ${user.name} from Business role back to Community Member?`;
+
+    if (!window.confirm(confirmMessage)) {
+      return;
+    }
+
+    const actionKey = user.clerk_user_id || user.id;
+    setReversingUserId(actionKey);
+    try {
+      const res = await reverseUserToCommunityFromAdmin({
+        data: {
+          id: user.id,
+          clerk_user_id: user.clerk_user_id,
+        },
+      });
+      toast.success(`${user.name} reversed to Community Member.`);
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === user.id || u.clerk_user_id === user.clerk_user_id
+            ? {
+                ...u,
+                profile_type: "community_member",
+                is_platform_user: true,
+                business: null,
+              }
+            : u,
+        ),
+      );
+      if (res.removedBusinessIds.length > 0) {
+        fetchAdminData();
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to reverse user profile to Community Member.");
+    } finally {
+      setReversingUserId(null);
     }
   };
 
@@ -1122,6 +1166,28 @@ function AdminDashboard() {
                               </SelectContent>
                             </Select>
 
+                            {/* Reverse Business -> Community Member button (when business profile exists) */}
+                            {(user.profile_type === "business" || Boolean(user.business)) && (
+                              <Button
+                                onClick={() => handleReverseToCommunity(user)}
+                                disabled={
+                                  reversingUserId === user.clerk_user_id ||
+                                  reversingUserId === user.id
+                                }
+                                variant="outline"
+                                title="Reverse user from Business back to Community Member"
+                                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 border border-amber-300/80 rounded-[2px] bg-amber-50 hover:bg-amber-600 hover:text-white hover:border-amber-600 transition-all text-amber-900 font-mono text-[10px] font-bold uppercase tracking-wider cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-none"
+                              >
+                                {reversingUserId === user.clerk_user_id ||
+                                reversingUserId === user.id ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                )}
+                                Reverse to Community
+                              </Button>
+                            )}
+
                             {/* Delete button — always shown */}
                             <Button
                               onClick={() => handleDeleteUser(user.id, user.clerk_user_id)}
@@ -1295,6 +1361,27 @@ function AdminDashboard() {
                           </SelectItem>
                         </SelectContent>
                       </Select>
+
+                      {(user.profile_type === "business" || Boolean(user.business)) && (
+                        <Button
+                          onClick={() => handleReverseToCommunity(user)}
+                          disabled={
+                            reversingUserId === user.clerk_user_id ||
+                            reversingUserId === user.id
+                          }
+                          variant="outline"
+                          title="Reverse user from Business back to Community Member"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 border border-amber-300/80 rounded-[2px] bg-amber-50 hover:bg-amber-600 hover:text-white hover:border-amber-600 transition-all text-amber-900 font-mono text-[10px] font-bold uppercase tracking-wider cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-none"
+                        >
+                          {reversingUserId === user.clerk_user_id ||
+                          reversingUserId === user.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          )}
+                          Reverse to Community
+                        </Button>
+                      )}
 
                       <Button
                         onClick={() => handleDeleteUser(user.id, user.clerk_user_id)}

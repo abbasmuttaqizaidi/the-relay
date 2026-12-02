@@ -124,7 +124,7 @@ export class QuestionService {
       offset: filters?.offset ?? 0,
     })}`;
 
-    return await serverCache.getOrSet(cacheKey, 30, async () => {
+    return await serverCache.getOrSet(cacheKey, 300, async () => {
       try {
         const where: any = {};
 
@@ -200,7 +200,7 @@ export class QuestionService {
    */
   static async getQuestionById(identifier: string): Promise<Question | null> {
     const cleanIdentifier = (identifier || "").trim();
-    return await serverCache.getOrSet(`questions:item:${cleanIdentifier}`, 20, async () => {
+    return await serverCache.getOrSet(`questions:item:${cleanIdentifier}`, 120, async () => {
       try {
         const isIdentifierUUID = isUUID(cleanIdentifier);
         const question = await prisma.question.findFirst({

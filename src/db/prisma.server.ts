@@ -34,6 +34,9 @@ const getPrismaClient = () => {
     keepAlive: true,
     keepAliveInitialDelayMillis: 10_000,
   });
+  pool.on("error", (err) => {
+    console.warn("[Prisma PG Pool] Idle client error:", err.message);
+  });
   const adapter = new PrismaPg(pool);
 
   return new PrismaClient({

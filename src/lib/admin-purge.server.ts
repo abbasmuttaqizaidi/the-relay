@@ -16,7 +16,7 @@ function isClerkNotFoundError(err: any): boolean {
   return false;
 }
 
-async function removeStorageFolder(bucket: string, prefix: string): Promise<void> {
+export async function removeStorageFolder(bucket: string, prefix: string): Promise<void> {
   try {
     const supabase = getSupabaseAdmin();
     const { data: entries, error } = await supabase.storage.from(bucket).list(prefix, { limit: 100 });

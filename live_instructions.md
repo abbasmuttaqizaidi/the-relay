@@ -65,3 +65,30 @@ failed to load response
 Connection is closed, cant dispatch pending 
 call to Network. getResponseBody
 status code: 401 Unauthorized
+
+
+---
+
+## Insights Page Design & Architecture (`/insights`)
+
+### 1. Layout & Container
+- **Single-Column Editorial Layout (Medium.com style)**: Removed the two-column layout and right sidebar rail (`Peer Advisory Protocol`, `Trending Topics & Velocity`, `Top Contributing Operators`, `Confidential Deal Inquiries`).
+- **Container Width**: Matches `/opportunities` (`max-w-7xl w-full mx-auto px-4 sm:px-6`).
+- **Single Full-Page White Card**: The heading, controls bar, active filter chips, article/question feed, loading/empty states, and pagination footer all live inside one unified white card (`bg-white border border-[#E2E8F0] rounded-2xl shadow-xs overflow-hidden`).
+- **Editorial Feed Rows**: Items inside the card are separated cleanly by horizontal hairline dividers (`divide-y divide-[#E2E8F0]/80`) rather than nested cards—featuring circular author logo, company name, verified badge, date, headline, 2-line excerpt, topic pill, stats, bookmark button, and `Join discussion` / `Read article` CTA.
+
+### 2. Header & Role Access
+- **Single Heading**: Strictly one `<h1>Insights</h1>` with no eyebrow/breadcrumb (`INSIGHTS / PEER ADVISORY` / `KNOWLEDGE REPOSITORY` removed) and no subheading/description text.
+- **Typography**: Matches `/opportunities` (`font-sans font-bold text-2xl md:text-3xl text-[#171F2C] tracking-tight`).
+- **Primary Action CTA**: Right-aligned pill button (`Ask Question` on `questions` tab, `Share Knowledge` on `knowledge` tab).
+- **Community Member Restriction**: For `community_member` / `associate` accounts (non-admin), `Share Knowledge` (`#btn-share-knowledge`) and the Knowledge empty-state `Publish First Article` button are `disabled` (`disabled:opacity-50 disabled:cursor-not-allowed`).
+
+### 3. Unified Controls Row (Directly Below `Insights`)
+- **Left**: Full search bar (`Search questions...` / `Search articles...`) in a pill input.
+- **Right — Questions / Knowledge Tabs Switcher**: Built with Radix UI `<Tabs>`, `<TabsList>`, and `<TabsTrigger>` (`role="tablist"` / `role="tab"`, not plain buttons) styled as a segmented pill switcher (`Questions` | `Knowledge`).
+- **Right — Topic Filter Dropdown (`SlidersHorizontal` icon)**: Opens a fixed-height (`h-72 max-h-72 overflow-y-auto`) `DropdownMenu` containing **only Topics** (`All Topics`, `Hiring & Talent`, `Distribution & Channel`, `Sales & Pipeline`, `Operations & Logistics`, `Rev-Share & Finance`, `Compute & Tech`, `Product Strategy`, `Marketing & Growth`, `Compliance & Legal`, `Deal Structuring & Barter`).
+
+### 4. Performance, Lazy Tab Loading & Caching
+- **Per-Tab Lazy Fetching (`src/routes/insights.index.tsx`)**: Route `loader` (`loaderDeps` keyed by `tab`) and `useQuery` (`enabled: activeTab === ...`) fetch only the active tab on initial load, topic filtering, or search.
+- **Extended Client Cache (`src/lib/insight-cache.ts`)**: `15 min` `staleTime` and `60 min` `gcTime` (`refetchOnWindowFocus: false`, `refetchOnMount: false`), shared across tab switches and back/forward navigation.
+- **Detail Routes (`/insights/$id` & `/insights/knowledge/$id`)**: Hydrate directly from `Route.useLoaderData()` + React Query cache (no duplicate mount fetches), load related articles/questions non-blockingly (reusing `/insights` list cache when present), preload on hover (`preload="intent"`, `preloadStaleTime: 15 min`), reuse cached `fetchOnboardingStatusForQuery`, and use extended server/CDN cache (`serverCache` `120s`–`300s`, `Cache-Control` `s-maxage=120/300`, `stale-while-revalidate=600/900`).

@@ -139,7 +139,7 @@ export class KnowledgeService {
       offset: filters?.offset ?? 0,
     })}`;
 
-    return await serverCache.getOrSet(cacheKey, 30, async () => {
+    return await serverCache.getOrSet(cacheKey, 300, async () => {
       try {
         const where: any = {};
 
@@ -219,7 +219,7 @@ export class KnowledgeService {
    */
   static async getKnowledgeInsightById(identifier: string): Promise<KnowledgeInsight> {
     const cleanIdentifier = (identifier || "").trim();
-    return await serverCache.getOrSet(`knowledge:item:${cleanIdentifier}`, 30, async () => {
+    return await serverCache.getOrSet(`knowledge:item:${cleanIdentifier}`, 300, async () => {
       try {
         const isIdentifierUUID = isUUID(cleanIdentifier);
         const insight = await prisma.knowledgeInsight.findFirst({

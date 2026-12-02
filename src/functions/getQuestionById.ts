@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
 import { QuestionService } from "../services/question.service";
 import { z } from "zod";
 
@@ -13,6 +14,14 @@ export const getQuestionById = createServerFn({ method: "GET" })
     if (!question) {
       throw new Error("Question not found");
     }
+
+    try {
+      setResponseHeader(
+        "Cache-Control",
+        "public, max-age=0, s-maxage=120, stale-while-revalidate=600",
+      );
+    } catch (_) {}
+
     return question;
   });
 

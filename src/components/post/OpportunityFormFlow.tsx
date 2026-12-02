@@ -6,14 +6,12 @@ import {
   ArrowRight,
   Loader2,
   AlertCircle,
-  ShieldCheck,
   Zap,
   Highlighter,
   Check,
   Bookmark,
   Lock,
   EyeOff,
-  Sparkles,
   CheckCircle2,
   FileText,
   Shield,
@@ -573,13 +571,122 @@ export function OpportunityFormFlow({
   const displayCompany =
     business?.company_name || business?.name || (isLoadingBusiness ? "Loading profile..." : "Your Company");
 
-  if (loadingOpp) {
+  if (loadingOpp || isLoadingBusiness) {
     return (
-      <div className="w-full max-w-[1600px] mx-auto min-h-[50vh] flex flex-col items-center justify-center gap-3">
+      <div className="w-full max-w-[1600px] mx-auto min-h-[60vh] flex flex-col items-center justify-center gap-3">
         <Loader2 className="w-8 h-8 animate-spin text-[#171F2C]" />
         <span className="font-mono text-xs uppercase tracking-widest text-[#64748B] font-semibold">
-          Loading Opportunity Memo...
+          {loadingOpp ? "Loading Opportunity Memo..." : "Verifying Business Status..."}
         </span>
+      </div>
+    );
+  }
+
+  // Full-viewport banner when business profile is pending / not approved
+  if (!isApproved) {
+    const rawStatus = business?.status || "pending";
+    const isRejected = isSignedIn && rawStatus === "rejected";
+
+    return (
+      <div
+        data-testid="opportunity-pending-verification-banner"
+        className="w-full min-h-[calc(100vh-10rem)] flex items-center justify-center py-4 font-sans text-[#171F2C]"
+      >
+        <div className="w-full max-w-4xl bg-white border border-amber-300/90 rounded-[6px] shadow-sm overflow-hidden">
+          {/* Top Status Strip */}
+          <div className="bg-amber-50/90 border-b border-amber-200 px-6 sm:px-10 py-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-full bg-amber-100 border border-amber-300/80 flex items-center justify-center shrink-0">
+                <AlertCircle className="w-4 h-4 text-amber-700" />
+              </div>
+              <span className="font-mono text-xs font-bold uppercase tracking-wider text-amber-950">
+                Profile Verification Required
+              </span>
+            </div>
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-[3px] bg-white text-amber-900 border border-amber-300">
+              <Clock className="w-3 h-3 text-amber-600" />
+              Status: {isSignedIn ? rawStatus : "Sign In Required"}
+            </span>
+          </div>
+
+          {/* Main Full-Viewport Message Body */}
+          <div className="px-6 sm:px-10 py-10 sm:py-14 space-y-8">
+            <div className="space-y-3 max-w-2xl">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#171F2C]">
+                {!isSignedIn
+                  ? "Sign in with an approved Business Profile"
+                  : isRejected
+                    ? "Your Business Profile needs review"
+                    : "Your Business Profile is pending approval"}
+              </h1>
+              <p className="text-sm text-[#64748B] leading-relaxed">
+                {!isSignedIn
+                  ? "You must sign in with an approved business profile to publish live opportunities to the network."
+                  : `Your business profile status is currently "${rawStatus}". Only approved operators can publish live marketplace listings. Profiles are typically hand-vetted within 24 hours.`}
+              </p>
+            </div>
+
+            {/* Key Status Highlights */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="p-4 rounded-[4px] bg-[#F8FAFC] border border-[#E2E8F0] space-y-1">
+                <span className="font-mono text-[10px] uppercase tracking-wider font-bold text-[#64748B]">
+                  Company Profile
+                </span>
+                <p className="text-xs font-bold text-[#171F2C] truncate">
+                  {displayCompany}
+                </p>
+              </div>
+              <div className="p-4 rounded-[4px] bg-[#F8FAFC] border border-[#E2E8F0] space-y-1">
+                <span className="font-mono text-[10px] uppercase tracking-wider font-bold text-[#64748B]">
+                  Current State
+                </span>
+                <p className="text-xs font-bold text-amber-800 uppercase font-mono">
+                  {isSignedIn ? rawStatus : "Unauthenticated"}
+                </p>
+              </div>
+              <div className="p-4 rounded-[4px] bg-[#F8FAFC] border border-[#E2E8F0] space-y-1">
+                <span className="font-mono text-[10px] uppercase tracking-wider font-bold text-[#64748B]">
+                  Review Timeline
+                </span>
+                <p className="text-xs font-bold text-[#171F2C]">
+                  Typically within 24 hours
+                </p>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <Button
+                type="button"
+                variant="monochrome"
+                size="default"
+                onClick={() => navigate({ to: isSignedIn ? "/onboarding" : "/login" })}
+                className="gap-2"
+              >
+                <span>{isSignedIn ? "View Business Profile" : "Sign In"}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="default"
+                onClick={() => navigate({ to: "/opportunities" })}
+              >
+                Browse Opportunities
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="default"
+                onClick={onBack}
+                className="gap-1.5 text-[#64748B] hover:text-[#171F2C]"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Go Back</span>
+              </Button>
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -591,30 +698,8 @@ export function OpportunityFormFlow({
           ═══════════════════════════════════════════════════════════════════ */}
       <section className="w-full pt-1 pb-2">
         <div className="flex flex-col gap-1">
-          {/* Breadcrumbs & Listing Type Navigation */}
-          <div className="flex items-center justify-between text-[#64748B] font-mono text-[11px] uppercase tracking-wider">
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={onBack}
-                className="text-[#64748B] hover:text-[#171F2C] transition-colors cursor-pointer flex items-center gap-1"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Opportunities</span>
-              </button>
-              <span className="text-[#CBD5E1]">/</span>
-              <span className="text-[#171F2C] font-semibold">
-                {editId ? "Edit Opportunity Brief" : "Post Commercial Opportunity"}
-              </span>
-            </div>
-            <div className="hidden sm:flex items-center gap-1.5 text-[#64748B]">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#171F2C]" />
-              <span>Institutional Bilateral Clearance</span>
-            </div>
-          </div>
-
           {/* Main Header Row */}
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mt-2">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div className="max-w-3xl space-y-1">
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#171F2C]">
                 {editId ? "Edit Opportunity Brief" : "Post Commercial Opportunity"}
@@ -671,23 +756,6 @@ export function OpportunityFormFlow({
           </div>
         </div>
       </section>
-
-      {/* Account Verification Warning Banner if not approved and done loading */}
-      {!isLoadingBusiness && !isApproved && (
-        <div className="p-4 bg-white border border-amber-300 rounded-[4px] flex items-start gap-3 shadow-2xs">
-          <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-          <div className="space-y-0.5 text-xs text-[#171F2C]">
-            <span className="font-bold text-xs uppercase tracking-wider block text-amber-900">
-              Profile Verification Required
-            </span>
-            <p className="text-[#64748B] text-xs leading-relaxed">
-              {!isSignedIn
-                ? "You must sign in with an approved business profile to publish live opportunities to the bilateral network."
-                : `Your business profile status is currently "${business?.status || "pending"}". Only approved operators can publish live marketplace listings.`}
-            </p>
-          </div>
-        </div>
-      )}
 
       {/* ═══════════════════════════════════════════════════════════════════
           MAIN WORKSURFACE: 65% STRUCTURED CREATION (LEFT) + 35% STICKY RAIL (RIGHT)
@@ -1073,10 +1141,6 @@ export function OpportunityFormFlow({
                   Live Exchange Preview
                 </span>
               </div>
-              <span className="text-[10px] font-semibold text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-[2px] flex items-center gap-1">
-                <Sparkles className="w-3 h-3 text-amber-600" />
-                Highlighted Terms Active
-              </span>
             </div>
 
             {/* Embedded Live Preview Card */}

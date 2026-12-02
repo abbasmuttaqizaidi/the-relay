@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@clerk/tanstack-react-start";
 import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ArrowRight,
@@ -32,7 +33,12 @@ import { getKnowledgeInsightById } from "../functions/getKnowledgeInsightById";
 import { getKnowledgeInsights } from "../functions/getKnowledgeInsights";
 import { deleteKnowledgeInsight } from "../functions/deleteKnowledgeInsight";
 import { archiveKnowledgeInsight } from "../functions/archiveKnowledgeInsight";
-import { checkOnboardingStatus } from "../functions/checkOnboardingStatus";
+import { fetchOnboardingStatusForQuery } from "../lib/onboarding-query";
+import {
+  fetchOrReuseQueryCache,
+  INSIGHT_CACHE_GC_TIME_MS,
+  INSIGHT_CACHE_STALE_TIME_MS,
+} from "../lib/insight-cache";
 import { getCommunityProfile } from "../functions/communityProfile";
 import { checkAdminSession } from "../functions/checkAdminSession";
 import { recordInsightView } from "../functions/recordInsightView";
@@ -60,11 +66,22 @@ import { KnowledgeInsight, Business, KnowledgeInsightBasedOn } from "../types";
 import { createSeoMeta, createArticleSchema, SITE_URL } from "@/lib/seo";
 
 export const Route = createFileRoute("/insights/knowledge/$id")({
-  loader: async ({ params }) => {
+  preloadStaleTime: INSIGHT_CACHE_STALE_TIME_MS,
+  loader: async ({ params, context }) => {
     try {
-      const insight = await getKnowledgeInsightById({
-        data: { id: params.id },
-      });
+      const insight = await fetchOrReuseQueryCache<KnowledgeInsight>(
+        context?.queryClient,
+        ["knowledge-detail", params.id],
+        async () => await getKnowledgeInsightById({ data: { id: params.id } }),
+      );
+      if (insight && context?.queryClient) {
+        if (insight.id && insight.id !== params.id) {
+          context.queryClient.setQueryData(["knowledge-detail", insight.id], insight);
+        }
+        if (insight.slug && insight.slug !== params.id) {
+          context.queryClient.setQueryData(["knowledge-detail", insight.slug], insight);
+        }
+      }
       return { insight };
     } catch {
       return { insight: null };
@@ -330,14 +347,12 @@ function renderArticleContent(rawContent: string) {
 
 export function KnowledgeDetailPage() {
   const { id } = Route.useParams();
-  const { isSignedIn, isLoaded } = useAuth();
+  const loaderData = Route.useLoaderData() as { insight?: KnowledgeInsight | null } | undefined;
+  const queryClient = useQueryClient();
+  const { isSignedIn, isLoaded, userId } = useAuth();
   const navigate = useNavigate();
 
-  const [insight, setInsight] = useState<KnowledgeInsight | null>(null);
-  const [relatedInsights, setRelatedInsights] = useState<KnowledgeInsight[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [currentUserBusiness, setCurrentUserBusiness] = useState<Business | null>(null);
-  const [viewsCount, setViewsCount] = useState<number>(0);
+  const [viewsOverride, setViewsOverride] = useState<{ id: string; count: number } | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [increaseViewsOpen, setIncreaseViewsOpen] = useState(false);
 
@@ -410,75 +425,122 @@ export function KnowledgeDetailPage() {
   const [actionLoading, setActionLoading] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
 
-  // Fetch current user business profile
+  // Reuse cached onboarding status instead of firing a fresh network call per article
+  const { data: onboardingData } = useQuery({
+    queryKey: ["onboarding-status", userId],
+    queryFn: async () => await fetchOnboardingStatusForQuery(isSignedIn),
+    enabled: Boolean(isLoaded && isSignedIn),
+    staleTime: 1000 * 60 * 3,
+  });
+  const currentUserBusiness = (onboardingData?.business as Business) || null;
+
+  const loaderMatchesId =
+    loaderData?.insight &&
+    (loaderData.insight.id === id || loaderData.insight.slug === id);
+
+  const {
+    data: insight = null,
+    isLoading: detailLoading,
+    isError: detailError,
+    refetch: refetchInsight,
+  } = useQuery<KnowledgeInsight | null>({
+    queryKey: ["knowledge-detail", id],
+    queryFn: async () => {
+      const data = await getKnowledgeInsightById({ data: { id } });
+      if (data?.id && data.id !== id) {
+        queryClient.setQueryData(["knowledge-detail", data.id], data);
+      }
+      if (data?.slug && data.slug !== id) {
+        queryClient.setQueryData(["knowledge-detail", data.slug], data);
+      }
+      return data;
+    },
+    initialData: loaderMatchesId ? loaderData.insight! : undefined,
+    staleTime: INSIGHT_CACHE_STALE_TIME_MS,
+    gcTime: INSIGHT_CACHE_GC_TIME_MS,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
+    retry: false,
+  });
+
+  const loading = detailLoading && !insight;
+  const viewsCount =
+    viewsOverride && viewsOverride.id === insight?.id
+      ? viewsOverride.count
+      : (insight?.views ?? 0);
+
   useEffect(() => {
-    async function loadUser() {
-      if (!isSignedIn) return;
-      try {
-        const res = await checkOnboardingStatus();
-        if (res.business) {
-          setCurrentUserBusiness(res.business);
-        }
-      } catch (err) {
-        console.warn("[KnowledgeDetailPage] Error fetching user:", err);
-      }
-    }
-    loadUser();
-  }, [isSignedIn]);
-
-  // Fetch insight details & related knowledge
-  const loadInsightData = async () => {
-    try {
-      setLoading(true);
-      const data = await getKnowledgeInsightById({
-        data: { id },
-      });
-      setInsight(data);
-      setViewsCount(data?.views ?? 0);
-
-      // Fetch related published insights
-      try {
-        const relatedRes = await getKnowledgeInsights({
-          data: {
-            topic: data.topic,
-            status: "published",
-            limit: 4,
-          },
-        });
-        const matched = (relatedRes || []).filter((item) => item.id !== data.id).slice(0, 3);
-        if (matched.length < 3) {
-          const generalRes = await getKnowledgeInsights({
-            data: {
-              status: "published",
-              limit: 6,
-            },
-          });
-          const combined = [...matched];
-          for (const item of generalRes || []) {
-            if (item.id !== data.id && !combined.some((c) => c.id === item.id)) {
-              combined.push(item);
-              if (combined.length >= 3) break;
-            }
-          }
-          setRelatedInsights(combined);
-        } else {
-          setRelatedInsights(matched);
-        }
-      } catch (err) {
-        console.warn("[KnowledgeDetailPage] Failed to load related insights:", err);
-      }
-    } catch (err: any) {
-      console.error("[KnowledgeDetailPage] Failed to load insight:", err);
+    if (detailError) {
       toast.error("Failed to load insight details.");
       navigate({ to: "/insights", search: { tab: "knowledge" } as any });
-    } finally {
-      setLoading(false);
     }
-  };
+  }, [detailError, navigate]);
 
-  useEffect(() => {
-    loadInsightData();
-  }, [id]);
+  // Non-blocking related knowledge query (reuses cached /insights list first)
+  const { data: relatedInsights = [] } = useQuery<KnowledgeInsight[]>({
+    queryKey: ["related-knowledge", insight?.id, insight?.topic],
+    queryFn: async () => {
+      if (!insight) return [];
+      const cachedList = queryClient.getQueryData<KnowledgeInsight[]>([
+        "knowledge-list",
+        "All",
+        "",
+        "newest",
+      ]);
+      if (cachedList && cachedList.length > 0) {
+        const matched = cachedList
+          .filter((item) => item.id !== insight.id && item.topic === insight.topic)
+          .slice(0, 3);
+        if (matched.length >= 3) return matched;
+        const combined = [...matched];
+        for (const item of cachedList) {
+          if (item.id !== insight.id && !combined.some((c) => c.id === item.id)) {
+            combined.push(item);
+            if (combined.length >= 3) break;
+          }
+        }
+        return combined;
+      }
+
+      const relatedRes = await getKnowledgeInsights({
+        data: {
+          topic: insight.topic,
+          status: "published",
+          limit: 4,
+        },
+      });
+      const matched = (relatedRes || []).filter((item) => item.id !== insight.id).slice(0, 3);
+      if (matched.length >= 3) return matched;
+
+      const generalRes = await getKnowledgeInsights({
+        data: {
+          status: "published",
+          limit: 6,
+        },
+      });
+      const combined = [...matched];
+      for (const item of generalRes || []) {
+        if (item.id !== insight.id && !combined.some((c) => c.id === item.id)) {
+          combined.push(item);
+          if (combined.length >= 3) break;
+        }
+      }
+      return combined;
+    },
+    enabled: Boolean(insight?.id),
+    staleTime: INSIGHT_CACHE_STALE_TIME_MS,
+    gcTime: INSIGHT_CACHE_GC_TIME_MS,
+    refetchOnWindowFocus: false,
+  });
+
+  const loadInsightData = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["knowledge-detail"] }),
+      queryClient.invalidateQueries({ queryKey: ["knowledge-list"] }),
+      queryClient.invalidateQueries({ queryKey: ["related-knowledge"] }),
+    ]);
+    await refetchInsight();
+  };
 
   // Record strictly deduplicated view for members and non-members
   useEffect(() => {
@@ -504,13 +566,16 @@ export function KnowledgeDetailPage() {
     })
       .then((res) => {
         if (res?.success && typeof res.totalViews === "number") {
-          setViewsCount(res.totalViews);
+          setViewsOverride({ id: insight.id, count: res.totalViews });
+          queryClient.setQueryData<KnowledgeInsight | null>(["knowledge-detail", id], (prev) =>
+            prev ? { ...prev, views: res.totalViews } : prev,
+          );
         }
       })
       .catch((err) => {
         console.warn("[KnowledgeDetailPage] View record failed:", err);
       });
-  }, [insight?.id, currentUserBusiness?.id]);
+  }, [insight?.id, currentUserBusiness?.id, id, queryClient]);
 
   // Computed permissions
   const isOwner =
@@ -524,6 +589,11 @@ export function KnowledgeDetailPage() {
       await deleteKnowledgeInsight({
         data: { knowledge_insight_id: insight.id },
       });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["knowledge-detail"] }),
+        queryClient.invalidateQueries({ queryKey: ["knowledge-list"] }),
+        queryClient.invalidateQueries({ queryKey: ["related-knowledge"] }),
+      ]);
       toast.success("Insight deleted.");
       navigate({ to: "/insights", search: { tab: "knowledge" } as any });
     } catch (err: any) {
@@ -895,7 +965,8 @@ export function KnowledgeDetailPage() {
                       <Link
                         key={rel.id}
                         to="/insights/knowledge/$id"
-                        params={{ id: rel.id }}
+                        params={{ id: rel.slug || rel.id }}
+                        preload="intent"
                         className="block pt-4 first:pt-0 group space-y-2 transition-all"
                       >
                         <div className="flex items-center gap-2">

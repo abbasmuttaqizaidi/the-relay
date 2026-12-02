@@ -581,7 +581,19 @@ function OnboardingPage() {
               </div>
               <div className="hidden sm:flex items-center gap-2 sm:gap-3">
                 <Button asChild variant="outline" size="sm">
-                  <Link to="/network">
+                  <Link
+                    id="btn-view-public-listing"
+                    to="/network"
+                    onClick={(e) => {
+                      if (!businessId || businessStatus === "unregistered") {
+                        e.preventDefault();
+                        toast.info(
+                          "Please complete your Business profile to view available opportunities.",
+                          { id: "onboarding-complete-profile-required" },
+                        );
+                      }
+                    }}
+                  >
                     <span>View Public Listing</span>
                   </Link>
                 </Button>

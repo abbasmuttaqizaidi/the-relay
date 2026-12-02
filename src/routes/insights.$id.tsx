@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@clerk/tanstack-react-start";
 import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BadgeCheck,
   ShieldCheck,
@@ -55,7 +56,12 @@ import { getQuestionById } from "../functions/getQuestionById";
 import { getQuestions } from "../functions/getQuestions";
 import { closeQuestion } from "../functions/closeQuestion";
 import { deletePerspective } from "../functions/deletePerspective";
-import { checkOnboardingStatus } from "../functions/checkOnboardingStatus";
+import { fetchOnboardingStatusForQuery } from "../lib/onboarding-query";
+import {
+  fetchOrReuseQueryCache,
+  INSIGHT_CACHE_GC_TIME_MS,
+  INSIGHT_CACHE_STALE_TIME_MS,
+} from "../lib/insight-cache";
 import { getCommunityProfile } from "../functions/communityProfile";
 import { checkAdminSession } from "../functions/checkAdminSession";
 import { recordInsightView } from "../functions/recordInsightView";
@@ -84,11 +90,22 @@ import { Question, Perspective, Business, DesiredPerspective } from "../types";
 import { createSeoMeta, createArticleSchema, SITE_URL } from "@/lib/seo";
 
 export const Route = createFileRoute("/insights/$id")({
-  loader: async ({ params }) => {
+  preloadStaleTime: INSIGHT_CACHE_STALE_TIME_MS,
+  loader: async ({ params, context }) => {
     try {
-      const question = await getQuestionById({
-        data: { question_id: params.id },
-      });
+      const question = await fetchOrReuseQueryCache<Question>(
+        context?.queryClient,
+        ["question-detail", params.id],
+        async () => await getQuestionById({ data: { question_id: params.id } }),
+      );
+      if (question && context?.queryClient) {
+        if (question.id && question.id !== params.id) {
+          context.queryClient.setQueryData(["question-detail", question.id], question);
+        }
+        if (question.slug && question.slug !== params.id) {
+          context.queryClient.setQueryData(["question-detail", question.slug], question);
+        }
+      }
       return { question };
     } catch {
       return { question: null };
@@ -179,14 +196,12 @@ function formatPublishedDate(dateStr?: string | Date | null): string {
 
 export function QuestionDetailPage() {
   const { id } = Route.useParams();
-  const { isSignedIn, isLoaded } = useAuth();
+  const loaderData = Route.useLoaderData() as { question?: Question | null } | undefined;
+  const queryClient = useQueryClient();
+  const { isSignedIn, isLoaded, userId } = useAuth();
   const navigate = useNavigate();
 
-  const [question, setQuestion] = useState<Question | null>(null);
-  const [relatedQuestions, setRelatedQuestions] = useState<Question[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [currentUserBusiness, setCurrentUserBusiness] = useState<Business | null>(null);
-  const [viewsCount, setViewsCount] = useState<number>(0);
+  const [viewsOverride, setViewsOverride] = useState<{ id: string; count: number } | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [increaseViewsOpen, setIncreaseViewsOpen] = useState(false);
 
@@ -265,57 +280,92 @@ export function QuestionDetailPage() {
   const [businessSheetOpen, setBusinessSheetOpen] = useState(false);
   const [expandedPerspectiveIds, setExpandedPerspectiveIds] = useState<Set<string>>(new Set());
 
-  // Fetch current user business profile
+  // Reuse cached onboarding status instead of firing a fresh network call per question
+  const { data: onboardingData } = useQuery({
+    queryKey: ["onboarding-status", userId],
+    queryFn: async () => await fetchOnboardingStatusForQuery(isSignedIn),
+    enabled: Boolean(isLoaded && isSignedIn),
+    staleTime: 1000 * 60 * 3,
+  });
+  const currentUserBusiness = (onboardingData?.business as Business) || null;
+
+  const loaderMatchesId =
+    loaderData?.question &&
+    (loaderData.question.id === id || loaderData.question.slug === id);
+
+  const {
+    data: question = null,
+    isLoading: detailLoading,
+    isError: detailError,
+    refetch: refetchQuestion,
+  } = useQuery<Question | null>({
+    queryKey: ["question-detail", id],
+    queryFn: async () => {
+      const data = await getQuestionById({ data: { question_id: id } });
+      if (data?.id && data.id !== id) {
+        queryClient.setQueryData(["question-detail", data.id], data);
+      }
+      if (data?.slug && data.slug !== id) {
+        queryClient.setQueryData(["question-detail", data.slug], data);
+      }
+      return data;
+    },
+    initialData: loaderMatchesId ? loaderData.question! : undefined,
+    staleTime: INSIGHT_CACHE_STALE_TIME_MS,
+    gcTime: INSIGHT_CACHE_GC_TIME_MS,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
+    retry: false,
+  });
+
+  const loading = detailLoading && !question;
+  const viewsCount =
+    viewsOverride && viewsOverride.id === question?.id
+      ? viewsOverride.count
+      : (question?.views ?? 0);
+
   useEffect(() => {
-    async function loadUser() {
-      if (!isSignedIn) return;
-      try {
-        const res = await checkOnboardingStatus();
-        if (res.business) {
-          setCurrentUserBusiness(res.business);
-        }
-      } catch (err) {
-        console.warn("[QuestionDetailPage] Error fetching user:", err);
-      }
-    }
-    loadUser();
-  }, [isSignedIn]);
-
-  // Fetch question details & related questions
-  const loadQuestionData = async () => {
-    try {
-      setLoading(true);
-      const data = await getQuestionById({
-        data: { question_id: id },
-      });
-      setQuestion(data);
-      setViewsCount(data?.views ?? 0);
-
-      // Fetch related questions based on topic
-      if (data?.topic) {
-        try {
-          const related = await getQuestions({
-            data: { topic: data.topic, limit: 4 },
-          });
-          setRelatedQuestions(
-            (related || []).filter((q) => q.id !== data.id).slice(0, 3),
-          );
-        } catch (relErr) {
-          console.warn("[QuestionDetailPage] Error fetching related questions:", relErr);
-        }
-      }
-    } catch (err: any) {
-      console.error("[QuestionDetailPage] Failed to load question:", err);
+    if (detailError) {
       toast.error("Failed to load question details.");
       navigate({ to: "/insights", search: { tab: "questions" } });
-    } finally {
-      setLoading(false);
     }
-  };
+  }, [detailError, navigate]);
 
-  useEffect(() => {
-    loadQuestionData();
-  }, [id]);
+  // Non-blocking related questions query (reuses cached /insights list first)
+  const { data: relatedQuestions = [] } = useQuery<Question[]>({
+    queryKey: ["related-questions", question?.id, question?.topic],
+    queryFn: async () => {
+      if (!question?.topic) return [];
+      const cachedList = queryClient.getQueryData<Question[]>([
+        "questions-list",
+        "All",
+        "",
+        "newest",
+      ]);
+      if (cachedList && cachedList.length > 0) {
+        return cachedList
+          .filter((q) => q.id !== question.id && q.topic === question.topic)
+          .slice(0, 3);
+      }
+      const related = await getQuestions({
+        data: { topic: question.topic, limit: 4 },
+      });
+      return (related || []).filter((q) => q.id !== question.id).slice(0, 3);
+    },
+    enabled: Boolean(question?.id && question?.topic),
+    staleTime: INSIGHT_CACHE_STALE_TIME_MS,
+    gcTime: INSIGHT_CACHE_GC_TIME_MS,
+    refetchOnWindowFocus: false,
+  });
+
+  const loadQuestionData = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["question-detail"] }),
+      queryClient.invalidateQueries({ queryKey: ["questions-list"] }),
+      queryClient.invalidateQueries({ queryKey: ["related-questions"] }),
+    ]);
+    await refetchQuestion();
+  };
 
   // Record strictly deduplicated view for members and non-members
   useEffect(() => {
@@ -341,13 +391,16 @@ export function QuestionDetailPage() {
     })
       .then((res) => {
         if (res?.success && typeof res.totalViews === "number") {
-          setViewsCount(res.totalViews);
+          setViewsOverride({ id: question.id, count: res.totalViews });
+          queryClient.setQueryData<Question | null>(["question-detail", id], (prev) =>
+            prev ? { ...prev, views: res.totalViews } : prev,
+          );
         }
       })
       .catch((err) => {
         console.warn("[QuestionDetailPage] View record failed:", err);
       });
-  }, [question?.id, currentUserBusiness?.id]);
+  }, [question?.id, currentUserBusiness?.id, id, queryClient]);
 
   // Computed permissions
   const isQuestionOwner = currentUserBusiness && question && currentUserBusiness.id === question.business_id;
@@ -1072,6 +1125,7 @@ export function QuestionDetailPage() {
                         key={rq.id}
                         to="/insights/$id"
                         params={{ id: rq.slug || rq.id }}
+                        preload="intent"
                         className="block pt-4 first:pt-0 group space-y-2 transition-all"
                       >
                         <div className="flex items-center gap-2">

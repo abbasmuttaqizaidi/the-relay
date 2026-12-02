@@ -1,7 +1,7 @@
 import { useUser, useClerk } from "@clerk/tanstack-react-start";
 import { useNavigate } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/components/ui/sonner";
 import { Building2, User, Shield, LogOut, Check, ChevronDown, Clock, CheckCircle2 } from "lucide-react";
 import { TooltipSimple } from "@/components/ui/tooltip";
@@ -20,6 +20,7 @@ import { fetchOnboardingStatusForQuery } from "@/lib/onboarding-query";
 import { getCommunityProfile } from "@/functions/communityProfile";
 import { getMyAssociationStatus } from "@/functions/association";
 import { openBusinessAssociationModal } from "@/lib/association-modal-store";
+import { performSwitchToBusiness } from "@/lib/switch-profile-modal-store";
 import { safeSignOut } from "@/lib/logout";
 
 interface ProfileData {
@@ -39,6 +40,7 @@ export function UserAvatarDropdown({
   const { user } = useUser();
   const { signOut } = useClerk();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [logoFailed, setLogoFailed] = useState(false);
 
@@ -52,6 +54,8 @@ export function UserAvatarDropdown({
 
   const dbBusiness = onboardingData?.business;
   const hasBusiness = Boolean(dbBusiness);
+  const isBusinessAccount = hasBusiness || onboardingData?.profile_type === "business";
+  const isAssociateAccount = !isBusinessAccount && onboardingData?.profile_type === "associate";
 
   const preloadedCommunityProfile = onboardingData?.communityProfile;
   const { data: fetchedCommunityProfile } = useQuery({
@@ -116,10 +120,12 @@ export function UserAvatarDropdown({
 
   if (!user) return null;
 
-  // Compute display name: Prioritize business name if registered, otherwise community contributor name
+  // Compute display name: Prioritize business name if registered, otherwise user's name or role label
   const displayName = hasBusiness
     ? dbBusiness?.company_name || profile?.companyName || "Your Business"
-    : communityProfile?.name || user.fullName || "Community Contributor";
+    : communityProfile?.name ||
+      user.fullName ||
+      (isBusinessAccount ? "Business Profile" : "Community Contributor");
 
   // Compute initials based on active display name:
   // For business: standard company initials
@@ -134,7 +140,7 @@ export function UserAvatarDropdown({
     ? (businessLogoUrl && !logoFailed ? businessLogoUrl : undefined)
     : undefined;
 
-  // Tier display config
+  // Account & verification tier display config
   const tierMap: Record<string, string> = { L1: "Basic", L2: "Applied", L3: "Approved" };
   const rawTier = hasBusiness
     ? dbBusiness?.status === "approved"
@@ -142,64 +148,116 @@ export function UserAvatarDropdown({
       : dbBusiness?.status
         ? "Applied"
         : profile?.verificationLevel || "Basic"
-    : "Community";
+    : isBusinessAccount
+      ? "Setup"
+      : isAssociateAccount
+        ? "Associate"
+        : "Community";
   const tierLabel = tierMap[rawTier] || rawTier;
 
+  const accountTypeLabel = isBusinessAccount
+    ? "Business"
+    : isAssociateAccount
+      ? "Associate"
+      : "Community";
+
+  const accountTypeBadgeClass = isBusinessAccount
+    ? "bg-[#0b1c30] text-white border border-[#0b1c30]"
+    : isAssociateAccount
+      ? "bg-indigo-50 text-indigo-800 border border-indigo-200/80"
+      : "bg-slate-100 text-slate-700 border border-slate-200";
+
+  const tierStatusBadgeClass =
+    tierLabel === "Approved"
+      ? "bg-amber-100 text-amber-900 border border-amber-300/80"
+      : tierLabel === "Applied"
+        ? "bg-indigo-100 text-indigo-900 border border-indigo-300/80"
+        : tierLabel === "Setup"
+          ? "bg-amber-50 text-amber-800 border border-amber-200/80"
+          : "bg-slate-100 text-slate-700 border border-slate-200";
 
   const handleLogout = async () => {
     toast.success("Signing out...", { id: "signout-progress" });
     await safeSignOut(signOut);
   };
 
-  // Define tooltip content for the user verification tier
-  const tierTooltipContent = (
+  // Define tooltip content for the user verification tier / account type
+  const tierTooltipContent = isBusinessAccount ? (
     <div className="p-3 max-w-[280px] space-y-2.5 text-left font-sans leading-normal">
       <div className="flex items-center justify-between border-b border-slate-800 pb-2 gap-4">
         <span className="font-extrabold text-[12px] text-white">
-          {tierLabel === "Approved" ? "Established Entity" : tierLabel === "Applied" ? "Trusted Operator" : "Verified Business"}
+          {!hasBusiness
+            ? "Business Account"
+            : tierLabel === "Approved"
+              ? "Established Entity"
+              : tierLabel === "Applied"
+                ? "Trusted Operator"
+                : "Verified Business"}
         </span>
         <span className={`font-mono text-[9px] px-2 py-0.5 rounded-[2px] font-bold uppercase tracking-wider ${
-          tierLabel === "Approved" ? "bg-amber-500/20 text-amber-400 border border-amber-500/30" : tierLabel === "Applied" ? "bg-indigo-500/20 text-indigo-400 border border-indigo-500/30" : "bg-slate-700/50 text-slate-300 border border-slate-600/50"
+          tierLabel === "Approved"
+            ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
+            : tierLabel === "Applied"
+              ? "bg-indigo-500/20 text-indigo-400 border border-indigo-500/30"
+              : tierLabel === "Setup"
+                ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                : "bg-slate-700/50 text-slate-300 border border-slate-600/50"
         }`}>
-          {tierLabel}
+          {tierLabel === "Setup" ? "Setup Pending" : tierLabel}
         </span>
       </div>
       <p className="text-[10.5px] text-slate-300 leading-relaxed font-medium">
-        {tierLabel === "Approved"
-          ? "Corporate registry (CIN/GST/Tax certificate) or revenue proof checked. Highest trust, priority concierge matchmaking, and active surfacing top-tier listings."
-          : tierLabel === "Applied"
-            ? "Founder identity & company LinkedIn registration validated manually. Unlocks direct connection unlocks, score boosts, and full access to private protocols."
-            : "Domain email check, SSL validation, and core founder verification. Surfaces basic referral, vendor, and warm intro requests with standard priority."}
+        {!hasBusiness
+          ? "Your account is set to Business mode. Complete your Business Profile registration to unlock opportunities and directory listings."
+          : tierLabel === "Approved"
+            ? "Corporate registry (CIN/GST/Tax certificate) or revenue proof checked. Highest trust, priority concierge matchmaking, and active surfacing top-tier listings."
+            : tierLabel === "Applied"
+              ? "Founder identity & company LinkedIn registration validated manually. Unlocks direct connection unlocks, score boosts, and full access to private protocols."
+              : "Domain email check, SSL validation, and core founder verification. Surfaces basic referral, vendor, and warm intro requests with standard priority."}
       </p>
       <div className="pt-2 border-t border-slate-800 flex flex-col gap-1 font-mono text-[8.5px] text-slate-400">
         <span className="uppercase text-[8.5px] font-extrabold text-slate-300">Requirement:</span>
         <span>
-          {tierLabel === "Approved"
-            ? "Tax registration / Active Revenue proof"
-            : tierLabel === "Applied"
-              ? "LinkedIn + Founder Identity Match"
-              : "Email domain & Website lookup"}
+          {!hasBusiness
+            ? "Complete company registration details"
+            : tierLabel === "Approved"
+              ? "Tax registration / Active Revenue proof"
+              : tierLabel === "Applied"
+                ? "LinkedIn + Founder Identity Match"
+                : "Email domain & Website lookup"}
         </span>
       </div>
+    </div>
+  ) : (
+    <div className="p-3 max-w-[260px] space-y-2 text-left font-sans leading-normal">
+      <div className="flex items-center justify-between border-b border-slate-800 pb-2 gap-3">
+        <span className="font-extrabold text-[12px] text-white">
+          {isAssociateAccount ? "Business Associate" : "Community Member"}
+        </span>
+        <span className="font-mono text-[9px] px-2 py-0.5 rounded-[2px] font-bold uppercase tracking-wider bg-slate-700/60 text-slate-200 border border-slate-600/50">
+          {accountTypeLabel}
+        </span>
+      </div>
+      <p className="text-[10.5px] text-slate-300 leading-relaxed font-medium">
+        {isAssociateAccount
+          ? "Contributor account affiliated with an approved Business on The Relay."
+          : "Contribute insights, answer domain questions, and participate in verified discussions."}
+      </p>
     </div>
   );
 
   // Status indicator styles
-  const statusDotClass = `absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border border-white shadow-xs ${
+  const dotColorClass =
     tierLabel === "Approved"
       ? "bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.6)]"
       : tierLabel === "Applied"
         ? "bg-indigo-500"
-        : "bg-slate-400"
-  }`;
+        : tierLabel === "Setup"
+          ? "bg-amber-400"
+          : "bg-slate-400";
 
-  const statusDotClassMobile = `absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-1.5 border-white shadow-xs ${
-    tierLabel === "Approved"
-      ? "bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.6)]"
-      : tierLabel === "Applied"
-        ? "bg-indigo-500"
-        : "bg-slate-400"
-  }`;
+  const statusDotClass = `absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border border-white shadow-xs ${dotColorClass}`;
+  const statusDotClassMobile = `absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-1.5 border-white shadow-xs ${dotColorClass}`;
 
   return (
     <DropdownMenu>
@@ -211,7 +269,13 @@ export function UserAvatarDropdown({
               <TooltipSimple content={tierTooltipContent} side="top" align="start">
                 <div className="relative shrink-0">
                   <Avatar className={`w-8 h-8 border transition-all shrink-0 rounded-[6px] shadow-2xs ${
-                    tierLabel === "Approved" ? "border-amber-400/90 ring-1.5 ring-amber-400/20" : tierLabel === "Applied" ? "border-indigo-400/90 ring-1.5 ring-indigo-400/20" : "border-slate-200"
+                    tierLabel === "Approved"
+                      ? "border-amber-400/90 ring-1.5 ring-amber-400/20"
+                      : tierLabel === "Applied"
+                        ? "border-indigo-400/90 ring-1.5 ring-indigo-400/20"
+                        : isBusinessAccount
+                          ? "border-amber-300/80"
+                          : "border-slate-200"
                   }`}>
                     <AvatarImage
                       src={avatarSrc}
@@ -220,10 +284,10 @@ export function UserAvatarDropdown({
                       onError={() => setLogoFailed(true)}
                     />
                     <AvatarFallback className="text-[10px] font-mono font-bold bg-slate-950 text-white overflow-hidden">
-                      {logoFailed ? initials : <DefaultBusinessLogo className="w-full h-full object-cover" />}
+                      {hasBusiness ? (logoFailed ? initials : <DefaultBusinessLogo className="w-full h-full object-cover" />) : initials}
                     </AvatarFallback>
                   </Avatar>
-                  <span className={statusDotClassMobile} />
+                  {isBusinessAccount && <span className={statusDotClassMobile} />}
                 </div>
               </TooltipSimple>
 
@@ -237,14 +301,17 @@ export function UserAvatarDropdown({
               </div>
             </div>
 
-            {/* Right: Tier Badge + Chevron (Non-shrinking, zero overlap) */}
-            <div className="flex items-center gap-1.5 shrink-0 ml-2">
-              <span className={`inline-flex items-center text-[8px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-[3px] shrink-0 ${
-                tierLabel === "Approved" ? "bg-amber-100 text-amber-900 border border-amber-300/80" : tierLabel === "Applied" ? "bg-indigo-100 text-indigo-900 border border-indigo-300/80" : "bg-slate-100 text-slate-700 border border-slate-200"
-              }`}>
-                {tierLabel}
+            {/* Right: Profile Type + Tier Badge + Chevron (Non-shrinking, zero overlap) */}
+            <div className="flex items-center gap-1 shrink-0 ml-2">
+              <span className={`inline-flex items-center text-[8px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-[3px] shrink-0 ${accountTypeBadgeClass}`}>
+                {accountTypeLabel}
               </span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform duration-200 group-data-[state=open]:rotate-180 shrink-0" />
+              {isBusinessAccount && (
+                <span className={`inline-flex items-center text-[8px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-[3px] shrink-0 ${tierStatusBadgeClass}`}>
+                  {tierLabel}
+                </span>
+              )}
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform duration-200 group-data-[state=open]:rotate-180 shrink-0 ml-0.5" />
             </div>
           </button>
         ) : (
@@ -256,13 +323,15 @@ export function UserAvatarDropdown({
             <TooltipSimple content={tierTooltipContent} side="bottom" align="end">
               <div className="relative shrink-0">
                 <Avatar className={`w-8 h-8 sm:w-7 sm:h-7 transition-all shrink-0 rounded-full ${
-                  !hasBusiness
+                  !isBusinessAccount
                     ? "border-0"
                     : tierLabel === "Approved"
                       ? "border border-amber-400/90 ring-1.5 ring-amber-400/20"
                       : tierLabel === "Applied"
                         ? "border border-indigo-400/90 ring-1.5 ring-indigo-400/20"
-                        : "border border-slate-200"
+                        : tierLabel === "Setup"
+                          ? "border border-amber-300/90"
+                          : "border border-slate-200"
                 }`}>
                   <AvatarImage
                     src={avatarSrc}
@@ -274,17 +343,27 @@ export function UserAvatarDropdown({
                     {hasBusiness ? (logoFailed ? initials : <DefaultBusinessLogo className="w-full h-full object-cover" />) : initials}
                   </AvatarFallback>
                 </Avatar>
-                {hasBusiness && <span className={statusDotClass} />}
+                {isBusinessAccount && <span className={statusDotClass} />}
               </div>
             </TooltipSimple>
 
-            <div className="hidden sm:flex flex-col items-start min-w-0 max-w-[120px] text-left">
-              <span className="text-[11px] font-bold text-slate-800 truncate leading-tight font-sans tracking-tight group-hover:text-slate-950 transition-colors">
+            <div className="hidden sm:flex flex-col items-start min-w-0 max-w-[150px] text-left">
+              <span className="text-[11px] font-bold text-slate-800 truncate w-full leading-tight font-sans tracking-tight group-hover:text-slate-950 transition-colors">
                 {displayName}
               </span>
-              <span className="text-[7.5px] font-mono text-slate-400 font-bold leading-none mt-0.5 tracking-tight uppercase">
-                {tierLabel}
-              </span>
+              <div className="flex items-center gap-1 mt-0.5 leading-none">
+                <span
+                  data-testid="avatar-account-type-label"
+                  className={`inline-flex items-center text-[7.5px] font-mono font-bold uppercase tracking-wider px-1.5 py-[1px] rounded-[3px] ${accountTypeBadgeClass}`}
+                >
+                  {accountTypeLabel}
+                </span>
+                {isBusinessAccount && (
+                  <span className={`inline-flex items-center text-[7.5px] font-mono font-bold uppercase tracking-tight px-1.5 py-[1px] rounded-[3px] ${tierStatusBadgeClass}`}>
+                    {tierLabel}
+                  </span>
+                )}
+              </div>
             </div>
 
             <ChevronDown className="hidden sm:block w-3 h-3 text-slate-400 group-hover:text-slate-600 transition-transform duration-200 group-data-[state=open]:rotate-180 shrink-0" />
@@ -292,18 +371,28 @@ export function UserAvatarDropdown({
         )}
       </DropdownMenuTrigger>
       
-      <DropdownMenuContent className="w-56 mt-2 bg-white border border-[#1f25301f] rounded-[8px] shadow-lg font-sans p-1.5" align="end">
-        <DropdownMenuLabel className="px-3 py-2.5 flex flex-col gap-1.5 bg-slate-50/50 rounded-t-[6px]">
+      <DropdownMenuContent className="w-60 mt-2 bg-white border border-[#1f25301f] rounded-[8px] shadow-lg font-sans p-1.5" align="end">
+        <DropdownMenuLabel className="px-3 py-2.5 flex flex-col gap-1.5 bg-slate-50/60 rounded-t-[6px]">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-slate-900 truncate">
               {displayName}
             </span>
-            <span className={`inline-flex items-center text-[8px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-[3px] shrink-0 shadow-2xs ${
-              tierLabel === "Approved" ? "bg-amber-100 text-amber-900 border border-amber-300/80" : tierLabel === "Applied" ? "bg-indigo-100 text-indigo-900 border border-indigo-300/80" : "bg-slate-100 text-slate-700 border border-slate-200"
-            }`}>
-              {tierLabel}
-            </span>
+            <div className="flex items-center gap-1 shrink-0">
+              <span className={`inline-flex items-center text-[8px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-[3px] shadow-2xs ${accountTypeBadgeClass}`}>
+                {accountTypeLabel}
+              </span>
+              {isBusinessAccount && (
+                <span className={`inline-flex items-center text-[8px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-[3px] shadow-2xs ${tierStatusBadgeClass}`}>
+                  {tierLabel}
+                </span>
+              )}
+            </div>
           </div>
+          {hasBusiness && dbBusiness?.company_type && (
+            <span className="text-[10px] font-medium text-slate-600 truncate">
+              {dbBusiness.company_type}
+            </span>
+          )}
           <span className="text-[10px] font-mono text-slate-400 truncate">
             {user.primaryEmailAddress?.emailAddress}
           </span>
@@ -311,7 +400,7 @@ export function UserAvatarDropdown({
         
         <DropdownMenuSeparator className="bg-slate-100/80 my-1" />
         
-        {!hasBusiness && (
+        {!isBusinessAccount && (
           <>
             <DropdownMenuItem
               onClick={() => {
@@ -368,13 +457,21 @@ export function UserAvatarDropdown({
         <DropdownMenuItem
           onClick={() => {
             onNavigate?.();
-            navigate({ to: "/onboarding" });
+            if (hasBusiness || onboardingData?.profile_type === "business") {
+              navigate({ to: "/onboarding" });
+            } else {
+              void performSwitchToBusiness({
+                queryClient,
+                userId: user.id,
+                navigate: ({ to, replace }) => navigate({ to, replace }),
+              });
+            }
           }}
           className="group px-3 py-2 text-xs text-slate-700 hover:text-black focus:text-black data-[highlighted]:text-black hover:bg-slate-100 focus:bg-slate-100 data-[highlighted]:bg-slate-100 cursor-pointer flex items-center gap-2 rounded-md transition-colors"
         >
           <Building2 className="w-3.5 h-3.5 text-slate-500 group-hover:text-black group-focus:text-black group-data-[highlighted]:text-black transition-colors shrink-0" />
           <span className="group-hover:text-black group-focus:text-black group-data-[highlighted]:text-black transition-colors font-medium">
-            {hasBusiness ? "Business Profile" : "Upgrade to Business (KYB)"}
+            {isBusinessAccount ? "Business Profile" : "Upgrade to Business (KYB)"}
           </span>
         </DropdownMenuItem>
 

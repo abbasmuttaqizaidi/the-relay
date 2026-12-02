@@ -51,7 +51,7 @@ export const getKnowledgeInsights = createServerFn({ method: "GET" })
     try {
       setResponseHeader(
         "Cache-Control",
-        "public, max-age=0, s-maxage=30, stale-while-revalidate=120",
+        "public, max-age=0, s-maxage=300, stale-while-revalidate=900",
       );
     } catch (_) {}
 
