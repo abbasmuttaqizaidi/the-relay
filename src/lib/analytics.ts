@@ -4,7 +4,8 @@
  * Measurement ID: G-CTQSXFFG6G
  */
 
-const MEASUREMENT_ID = "G-CTQSXFFG6G";
+export const GA_MEASUREMENT_ID = "G-CTQSXFFG6G";
+export const GA_SCRIPT_ID = "relay-google-analytics";
 
 declare global {
   interface Window {
@@ -20,26 +21,29 @@ export function initAnalytics(): void {
 
   window.dataLayer = window.dataLayer || [];
 
-  window.gtag =
-    window.gtag ||
-    function (...args: unknown[]) {
-      window.dataLayer.push(args);
+  if (!window.gtag) {
+    window.gtag = function () {
+      // gtag.js only processes Arguments objects pushed to dataLayer, not plain Arrays.
+      // eslint-disable-next-line prefer-rest-params
+      window.dataLayer.push(arguments);
     };
+  }
 
-  const scriptId = "relay-google-analytics";
-
-  if (!document.getElementById(scriptId)) {
+  if (
+    !document.getElementById(GA_SCRIPT_ID) &&
+    !document.querySelector(`script[src*="googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}"]`)
+  ) {
     const script = document.createElement("script");
-    script.id = scriptId;
+    script.id = GA_SCRIPT_ID;
     script.async = true;
-    script.src = `https://www.googletagmanager.com/gtag/js?id=${MEASUREMENT_ID}`;
+    script.src = `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`;
 
     document.head.appendChild(script);
   }
 
   window.gtag("js", new Date());
 
-  window.gtag("config", MEASUREMENT_ID, {
+  window.gtag("config", GA_MEASUREMENT_ID, {
     send_page_view: false,
   });
 
@@ -56,7 +60,7 @@ export function trackPageView(
 
   let searchStr = "";
   if (typeof search === "string") {
-    searchStr = search;
+    searchStr = search && !search.startsWith("?") ? `?${search}` : search;
   } else if (search && typeof search === "object" && Object.keys(search).length > 0) {
     searchStr = `?${new URLSearchParams(search as Record<string, string>).toString()}`;
   }

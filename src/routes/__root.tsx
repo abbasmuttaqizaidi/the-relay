@@ -12,7 +12,7 @@ import {
 } from "@tanstack/react-router";
 import { type ReactNode, useEffect } from "react";
 import { ClerkProvider, useAuth } from "@clerk/tanstack-react-start";
-import { initAnalytics, trackPageView } from "@/lib/analytics";
+import { GA_MEASUREMENT_ID, GA_SCRIPT_ID, initAnalytics, trackPageView } from "@/lib/analytics";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
@@ -179,6 +179,28 @@ function RootShell({ children }: { children: ReactNode }) {
           }}
         />
         <HeadContent />
+        {import.meta.env.PROD && (
+          <>
+            <script
+              id={GA_SCRIPT_ID}
+              async
+              src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
+            />
+            <script
+              id={`${GA_SCRIPT_ID}-init`}
+              dangerouslySetInnerHTML={{
+                __html: `
+                  window.dataLayer = window.dataLayer || [];
+                  function gtag(){window.dataLayer.push(arguments);}
+                  window.gtag = window.gtag || gtag;
+                  window.gtag('js', new Date());
+                  window.gtag('config', '${GA_MEASUREMENT_ID}', { send_page_view: false });
+                  window.__relayGaInitialized = true;
+                `,
+              }}
+            />
+          </>
+        )}
       </head>
       <body suppressHydrationWarning>
         {children}
@@ -428,8 +450,8 @@ function RootComponent() {
   }, []);
 
   useEffect(() => {
-    trackPageView(location.pathname, location.search);
-  }, [location.pathname, location.search]);
+    trackPageView(location.pathname, location.searchStr);
+  }, [location.pathname, location.searchStr]);
 
   useEffect(() => {
     if (
